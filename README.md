@@ -30,8 +30,8 @@ You need Node.js 22.18 or newer, git, and at least one AI coding tool already si
 Antigravity CLI, OpenCode or GitHub Copilot CLI).
 
 ```
-git clone https://github.com/AJ-505/kirosa
-cd kirosa
+git clone https://github.com/AJ-505/harness-anything
+cd harness-anything
 npm ci
 npm run build
 npm link
