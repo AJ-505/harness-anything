@@ -1,16 +1,16 @@
 {
-  "name": "@kaide-labs/osa",
+  "name": "harness-anything",
   "version": "0.5.0",
-  "description": "OSA -- One-Shot Anything: a local, headless harness that takes one prompt, locks a baby PRD, and runs a build with an independent reviewer across Claude Code, Codex CLI and Antigravity CLI, driven by CLI or as a local MCP server.",
+  "description": "Harness Anything: a plug-and-play AI coding harness, built on OSA, with a planned layer that adapts it to how you work across agents.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://github.com/Kaide-LABS/osa#readme",
+  "homepage": "https://github.com/AJ-505/kirosa#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Kaide-LABS/osa.git"
+    "url": "git+https://github.com/AJ-505/kirosa.git"
   },
   "bugs": {
-    "url": "https://github.com/Kaide-LABS/osa/issues"
+    "url": "https://github.com/AJ-505/kirosa/issues"
   },
   "keywords": [
     "ai",
