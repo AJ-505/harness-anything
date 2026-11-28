@@ -1,16 +1,16 @@
 {
   "name": "harness-anything",
   "version": "0.5.0",
-  "description": "Harness Anything: a plug-and-play AI coding harness, built on OSA, with a planned layer that adapts it to how you work across agents.",
+  "description": "A plug-and-play AI coding harness that adapts to how you work",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://github.com/AJ-505/kirosa#readme",
+  "homepage": "https://github.com/AJ-505/harness-anything#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AJ-505/kirosa.git"
+    "url": "git+https://github.com/AJ-505/harness-anything.git"
   },
   "bugs": {
-    "url": "https://github.com/AJ-505/kirosa/issues"
+    "url": "https://github.com/AJ-505/harness-anything/issues"
   },
   "keywords": [
     "ai",
