@@ -185,6 +185,14 @@ const FormalConfig = z.strictObject({
   rounds: z.number().int().min(1).max(8).default(4),
 });
 
+const PremortemConfig = z.strictObject({
+  mode: z.enum(["off", "on"]).default("off"),
+  maxHypotheses: z.number().int().min(1).max(30).default(8),
+  fixPhases: z.number().int().min(0).max(4).default(2),
+  timeoutMs: z.number().int().min(1000).max(7_200_000).default(1_800_000),
+  provider: ProviderRefSchema.optional(),
+});
+
 const ProvidersConfig = z.strictObject({
   /**
    * The two seats a run uses: seat 0 plans, writes the first executor turn and (by default) reviews; seat 1 writes the second executor turn,
@@ -230,6 +238,7 @@ export const OsaConfig = z
     memory: MemoryConfig.prefault({}),
     providers: ProvidersConfig.prefault({}),
     formal: FormalConfig.prefault({}),
+    premortem: PremortemConfig.prefault({}),
   });
 
 /** The parsed (defaults applied) configuration. */

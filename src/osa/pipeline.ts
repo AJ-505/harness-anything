@@ -49,6 +49,9 @@ import { briefOf, runResearchStage } from "../research/stage.ts";
 import { chooseLateralProvider, renderAlternatives, runLateralArchitectureAgent } from "../agents/lateral-architecture.ts";
 import { runImplicationAgent } from "../agents/implication.ts";
 import { applicationNotes, chooseApplicationProvider, runApplicationAgent, writeApplicationReport } from "../agents/application.ts";
+import { choosePremortemProvider, createPremortemStage } from "../premortem/stage.ts";
+import { readOpenFindings } from "../premortem/premortem.ts";
+import type { PremortemStage } from "../premortem/stage.ts";
 import type { ApplicationVerdict, Sandbox } from "../agents/application.ts";
 import { ADAPTER_REGISTRY } from "../adapters/registry.ts";
 import { isTextCapable } from "../ports/text-provider.ts";
@@ -929,6 +932,27 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
     formalCheck = await createBuildCheck({ repoDir: opts.repoDir, approvedDirAbs: repoRelToAbs(opts.repoDir, `${specDirRel(runId)}/formal`), formal: config.formal, events, ...(deps.formalChecker !== undefined ? { checker: deps.formalChecker } : {}) });
   }
   const buildResume = opts.resumeBuild === true ? await planBuildResume({ repoDir: opts.repoDir, runId, specPath: carried.spec.specPath, totalPhases: carried.spec.totalPhases }) : null;
+  const resumed = buildResume?.kind === "drive" ? buildResume : null;
+  const premortemProvider = config.premortem.mode === "on" ? choosePremortemProvider(config.premortem, config.providers.pair, deps.canExecute ?? defaultCanExecute) : null;
+  const premortemStage: PremortemStage | null =
+    premortemProvider === null
+      ? null
+      : createPremortemStage({
+          repoDir: opts.repoDir,
+          runId,
+          prdPath,
+          contextPath: carried.spec.contextPath,
+          buildCompletePath: "BUILD_COMPLETE.md",
+          premortem: config.premortem,
+          provider: premortemProvider,
+          modelOverride: modelFor(config, premortemProvider, premortemProvider === config.providers.pair[0] ? 0 : 1),
+          textCall,
+          events,
+          ...(deps.sandboxFactory !== undefined ? { sandboxFactory: deps.sandboxFactory } : {}),
+          ...(resumed !== null && resumed.lastFinishedPhase > 0
+            ? { earlier: await readOpenFindings(opts.repoDir, runId, resumed.lastFinishedPhase), fixPhasesUsed: Math.max(0, resumed.startingPhase - carried.spec.totalPhases) }
+            : {}),
+        });
   if (buildResume === null) {
     try {
       const firstQuery = `${outcome.prd.tldr.join(" ")} ${await readFile(specAbs, "utf8")}`;
@@ -1011,7 +1035,7 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
     starting_spec_path: buildResume?.kind === "drive" ? buildResume.startingSpecPath : carried.spec.specPath,
     baby_prd_path: prdPath,
     context_path: carried.spec.contextPath,
-    target_total_phases: carried.spec.totalPhases,
+    target_total_phases: Math.max(carried.spec.totalPhases, resumed?.startingPhase ?? 1),
     executor_providers: config.providers.pair,
     seat_models: config.providers.seatModels,
     turn_timeout_ms: config.providers.turnTimeoutMs,
@@ -1042,6 +1066,10 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
       } catch {
         // final phase, or the reviewer wrote no next spec: query by the PRD alone
       }
+      const premortem = violation === null && premortemStage !== null ? await premortemStage.afterPhase(ctx, result) : null;
+      if (premortem?.outcome !== undefined) {
+        nextSpecText = await readFile(repoRelToAbs(opts.repoDir, nextPhaseSpecPath(ctx.specPath, ctx.phase, false)), "utf8");
+      }
       const indexContext = await indexContextFor(`${outcome.prd.tldr.join(" ")} ${nextSpecText}`);
       const s14 = await runStep14({
         indexContext,
@@ -1059,6 +1087,7 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
         earlier: oneLiners,
         ...(opts.assumptionCorrections !== undefined ? { assumptionCorrections: opts.assumptionCorrections } : {}),
         ...(violation !== null ? { extraProblems: [PRD_CHANGED_PLAIN] } : {}),
+        ...(premortem !== null && premortem.contextBlock !== "" ? { premortemBlock: premortem.contextBlock } : {}),
       });
       stageNotes.push({ phase: ctx.phase, ok: result.ok, summary: s14.summary });
       phaseRecords.push({ phase: ctx.phase, ok: result.ok, retriedTurns: result.turns.filter((t) => t.retried).length, problems: [...result.problems] });
@@ -1067,6 +1096,7 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
       acct.setPhase(null);
       if (violation !== null) throw violation;
       if (formalCheck !== null) warnings.push(...(await formalCheck.afterPhase(ctx.phase)).warnings);
+      return premortem?.outcome;
     },
   };
 
@@ -1081,6 +1111,9 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
     await searcher.close();
   }
   warnings.push(...driven.warnings);
+  if (premortemStage !== null) {
+    warnings.push(...premortemStage.warnings());
+  }
 
   // ---- application check: only a build that finished can be exercised; unmet criteria FAIL the run ----
   let application: ApplicationVerdict | null = null;
