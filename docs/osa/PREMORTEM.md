@@ -35,7 +35,8 @@ Reports are in `runs/<run-id>/premortem/phase-<n>.md` and `.json`, and are commi
 | `timeoutMs` | `1800000` | Time limit for one pre-mortem call |
 | `provider` | seat 0, else seat 1 | Who runs it; it must be able to run commands |
 
-## Known limits
+## Interrupted builds
 
-- A build that is interrupted during a fix phase and then resumed with `--resume-build` does not know about the fix
-  phase. The resume plan uses the planned phase count.
+A build that is interrupted during a fix phase carries on with that fix phase under `--resume-build`. The open findings
+of the last finished phase are read back from its report, and the fix phases already used count against
+`premortem.fixPhases`.
