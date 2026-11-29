@@ -1,4 +1,5 @@
-import { rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { OsaConfig } from "../domain/osa-config.ts";
 import type { ProviderId } from "../domain/run.ts";
 import { StageError } from "../domain/errors.ts";
@@ -59,7 +60,9 @@ export function createPremortemStage(i: PremortemStageInput): PremortemStage {
   const scheduleFixPhase = async (ctx: PhaseHookContext): Promise<PhaseHookOutcome> => {
     const fixPhase = ctx.phase + 1;
     const specPath = nextPhaseSpecPath(ctx.specPath, ctx.phase, false);
-    await writeFile(repoRelToAbs(i.repoDir, specPath), buildFixPhaseSpec(fixPhase, open), "utf8");
+    const specAbs = repoRelToAbs(i.repoDir, specPath);
+    await mkdir(dirname(specAbs), { recursive: true });
+    await writeFile(specAbs, buildFixPhaseSpec(fixPhase, open), "utf8");
     const markerAbs = repoRelToAbs(i.repoDir, i.buildCompletePath);
     const markerPresent = await stat(markerAbs).then(() => true, () => false);
     await rm(markerAbs, { force: true });
