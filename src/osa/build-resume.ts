@@ -77,9 +77,13 @@ export async function planBuildResume(input: BuildResumeInput): Promise<BuildRes
   const buildComplete = input.buildCompletePath ?? "BUILD_COMPLETE.md";
   const k = await lastFinishedPhase(repoDir, runId);
 
+  let startingSpecPath = input.specPath;
+  for (let p = 1; p <= k; p++) startingSpecPath = nextPhaseSpecPath(startingSpecPath, p, false);
+  const nextSpecPresent = await exists(repoRelToAbs(repoDir, startingSpecPath));
+
   if (k >= totalPhases) {
     if (await exists(repoRelToAbs(repoDir, buildComplete))) return { kind: "finished", lastFinishedPhase: k };
-    return { kind: "refused", reason: `All ${String(totalPhases)} phases are recorded as finished, but ${buildComplete} is missing, so the build cannot be told apart from an unfinished one. Nothing was changed.` };
+    if (!nextSpecPresent) return { kind: "refused", reason: `All ${String(totalPhases)} phases are recorded as finished, but ${buildComplete} is missing, so the build cannot be told apart from an unfinished one. Nothing was changed.` };
   }
 
   const boundary = await findCommitByMessage(repoDir, phaseBoundaryMessage(runId, k));
@@ -91,9 +95,7 @@ export async function planBuildResume(input: BuildResumeInput): Promise<BuildRes
     return { kind: "refused", reason: `The current branch no longer contains the commit that closed ${k === 0 ? "the setup before phase 1" : `phase ${String(k)}`} (it was reset or switched), so the build cannot be carried on safely. Nothing was changed.` };
   }
 
-  let startingSpecPath = input.specPath;
-  for (let p = 1; p <= k; p++) startingSpecPath = nextPhaseSpecPath(startingSpecPath, p, false);
-  if (!(await exists(repoRelToAbs(repoDir, startingSpecPath)))) {
+  if (!nextSpecPresent) {
     return { kind: "refused", reason: `Phase ${String(k)} finished but the spec for phase ${String(k + 1)} (${startingSpecPath}) is not in the repository, so there is nothing to carry on from. Nothing was changed.` };
   }
 

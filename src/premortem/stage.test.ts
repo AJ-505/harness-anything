@@ -12,6 +12,7 @@ import type { Sandbox } from "../agents/application.ts";
 import type { RunResult } from "../dispatch/run-loop.ts";
 import type { PhaseHookContext } from "../dispatch/driver-loop.ts";
 import { MemoryEventSink } from "../osa/events.ts";
+import { tempGitRepo } from "../osa/fixtures.test.ts";
 import { choosePremortemProvider, createPremortemStage } from "./stage.ts";
 
 type PremortemConfig = OsaConfig["premortem"];
@@ -42,18 +43,6 @@ function premortem(over: Partial<PremortemConfig> = {}): PremortemConfig {
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync("git", args, { cwd }).toString().trim();
-
-async function tempGitRepo(): Promise<string> {
-  const dir = await mkdtemp(`${tmpdir()}/premortem-stage-`);
-  git(dir, "init", "-q");
-  git(dir, "config", "user.email", "osa-test@example.com");
-  git(dir, "config", "user.name", "osa-test");
-  git(dir, "config", "commit.gpgsign", "false");
-  await writeFile(`${dir}/README.md`, "# fixture\n", "utf8");
-  git(dir, "add", "-A");
-  git(dir, "commit", "-q", "-m", "initial");
-  return dir;
-}
 
 async function repoWithBuildComplete(): Promise<string> {
   const dir = await tempGitRepo();

@@ -4,7 +4,9 @@ import { InternalError } from "../domain/errors.ts";
 import { MemoryEventSink } from "../osa/events.ts";
 import { scriptedTextCall } from "../osa/fixtures.test.ts";
 import type { Finding, PremortemReport, PremortemInput } from "./premortem.ts";
-import { buildFixPhaseSpec, buildPremortemPrompt, evaluatePremortem, premortemContextBlock, runPremortem } from "./premortem.ts";
+import { buildFixPhaseSpec, buildPremortemPrompt, evaluatePremortem, premortemContextBlock, readOpenFindings, runPremortem, writePremortemReport } from "./premortem.ts";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import type { Sandbox } from "../agents/application.ts";
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
@@ -201,4 +203,13 @@ test("runPremortem: when both calls fail, couldNotRun is set and open is the ear
   assert.ok((v.couldNotRun ?? "").length > 0);
   assert.deepEqual(v.open, earlier);
   assert.equal(sandbox.cleanups(), 1);
+});
+
+test("readOpenFindings: a resumed build reads back the open findings of the last finished phase, and a missing report gives none", async () => {
+  const repo = await mkdtemp(`${tmpdir()}/premortem-read-`);
+  const runId = "33333333-3333-4333-8333-333333333333";
+  const open = [finding()];
+  await writePremortemReport(repo, runId, { phase: 2, open, newlyConfirmed: open, closed: [], refuted: [], unverified: [], downgraded: [], couldNotRun: null });
+  assert.deepEqual(await readOpenFindings(repo, runId, 2), open);
+  assert.deepEqual(await readOpenFindings(repo, runId, 3), []);
 });

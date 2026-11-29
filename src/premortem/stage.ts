@@ -36,6 +36,8 @@ export interface PremortemStageInput {
   readonly textCall: TextCall;
   readonly events: EventSink;
   readonly sandboxFactory?: (repoDir: string) => Promise<Sandbox>;
+  readonly earlier?: readonly Finding[];
+  readonly fixPhasesUsed?: number;
 }
 
 export interface PremortemPhaseResult {
@@ -52,8 +54,8 @@ export interface PremortemStage {
 }
 
 export function createPremortemStage(i: PremortemStageInput): PremortemStage {
-  let open: readonly Finding[] = [];
-  let fixPhasesUsed = 0;
+  let open: readonly Finding[] = i.earlier ?? [];
+  let fixPhasesUsed = i.fixPhasesUsed ?? 0;
   const notes: string[] = [];
   const warnings: string[] = [];
 

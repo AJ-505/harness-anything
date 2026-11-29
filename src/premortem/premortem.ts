@@ -1,5 +1,5 @@
 import { NO_QUESTIONS } from "../osa/prompt-rules.ts";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import type { ProviderId } from "../domain/run.ts";
 import type { TextCall } from "../ports/text-provider.ts";
@@ -275,4 +275,22 @@ export async function writePremortemReport(repoDir: string, runId: string, v: Pr
   ].join("\n");
   await writeFile(repoRelToAbs(repoDir, `${base}.md`), md, "utf8");
   return dir;
+}
+
+const FindingSchema = z.strictObject({
+  id: z.string().min(1),
+  phase: z.number().int().min(1),
+  claim: z.string().min(1),
+  severity: z.enum(["critical", "high", "medium", "low"]),
+  location: z.string().nullable(),
+  command: z.string(),
+  output: z.string(),
+  regressionTest: z.string().nullable(),
+});
+
+export async function readOpenFindings(repoDir: string, runId: string, phase: number): Promise<readonly Finding[]> {
+  const text = await readFile(repoRelToAbs(repoDir, `${premortemDirRel(runId)}/phase-${String(phase)}.json`), "utf8").catch(() => null);
+  if (text === null) return [];
+  const parsed = z.looseObject({ open: z.array(FindingSchema) }).safeParse(JSON.parse(text));
+  return parsed.success ? parsed.data.open : [];
 }
