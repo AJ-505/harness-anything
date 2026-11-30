@@ -1,4 +1,7 @@
-# Contributing to OSA
+# Contributing to Harness Anything
+
+This repository is private and the code is proprietary. Do not copy it to a public place. Contributions are by
+invitation only.
 
 ## Building and testing locally
 
