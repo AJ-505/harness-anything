@@ -26,8 +26,8 @@ The design is in [docs/harness-anything-v1.md](docs/harness-anything-v1.md).
 
 ## Quick start
 
-You need Node.js 22.18 or newer, git, and at least one AI coding tool already signed in (Claude Code, Codex CLI,
-Antigravity CLI, OpenCode or GitHub Copilot CLI).
+You need Node.js 22.18 or newer, git, read access to this private repository, and at least one AI coding tool
+already signed in (Claude Code, Codex CLI, Antigravity CLI, OpenCode or GitHub Copilot CLI).
 
 ```
 git clone https://github.com/AJ-505/harness-anything
@@ -55,4 +55,7 @@ The base harness is [OSA (One-Shot Anything)](https://github.com/Kaide-LABS/osa)
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) and [docs/osa/ATTRIBUTION.md](docs/osa/ATTRIBUTION.md).
+Proprietary. All rights reserved. See [LICENSE](LICENSE).
+
+The parts imported from OSA keep their MIT licence. The notice is in [LICENSE](LICENSE) and
+[docs/osa/ATTRIBUTION.md](docs/osa/ATTRIBUTION.md).

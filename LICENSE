@@ -1,3 +1,19 @@
+Copyright (c) 2026 Abasiono Joseph Mbat. All rights reserved.
+
+Harness Anything is proprietary software. No part of it may be copied, modified, merged, published,
+distributed, sublicensed or sold, in source or compiled form, without prior written permission from the
+copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+--------------------------------------------------------------------------------------------------------
+
+Third-party notice
+
+Parts of this software are derived from OSA (One-Shot Anything), https://github.com/Kaide-LABS/osa,
+which is distributed under the MIT License below. PRIOR_WORK.md lists what was imported. Further notices
+are in docs/osa/ATTRIBUTION.md.
+
 MIT License
 
 Copyright (c) 2026 the OSA contributors
