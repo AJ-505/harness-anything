@@ -16,6 +16,7 @@ Scratch git repo `/tmp/opencode/kiro-test2` with one commit. `kiro-cli chat --no
 
 1. "List the MCP tools available from the harness-anything power." -> Kiro activated `Kiro Powers` and listed all 14 tools: `run`, `drive`, `doctor`, `evidence`, `code_search`, `memory_read`, `memory_append`, `memory_save`, `memory_search`, `osa_plan`, `osa_spec`, `osa_build`, `osa_cancel`, `osa_status`.
 2. "Call the harness-anything MCP tool named doctor with repo_dir set to /tmp/opencode/kiro-test2..." -> Kiro called `@harness-anything/harness-anything/doctor` (Pending, InProgress, Completed) and reported `ok: true`, `build.status: missing`, and `authState: indeterminate` for `antigravity-cli` and `copilot-cli`. Those are the expected non-failures described in `POWER.md`.
+3. Kiro's activation context included `**Steering Files:** harness-anything.md` and the full `dev.kiro/INSTRUCTIONS.md` body. The power overview and the power steering were loaded from `dev.kiro/`, not only the skill.
 
 ## Raw MCP checks
 
