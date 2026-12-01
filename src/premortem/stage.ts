@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { OsaConfig } from "../domain/osa-config.ts";
 import type { ProviderId } from "../domain/run.ts";
@@ -8,7 +8,7 @@ import type { Sandbox } from "../agents/application.ts";
 import type { RunResult } from "../dispatch/run-loop.ts";
 import type { PhaseHookContext, PhaseHookOutcome } from "../dispatch/driver-loop.ts";
 import { nextPhaseSpecPath } from "../dispatch/artifacts.ts";
-import { commitPaths } from "../verify/git.ts";
+import { commitPaths, unstagePaths } from "../verify/git.ts";
 import { repoRelToAbs } from "../util/paths.ts";
 import type { Finding, PremortemVerdict, PriorFindings } from "./premortem.ts";
 import { buildFixPhaseSpec, premortemContextBlock, runPremortem, withholdIfSecret, writePremortemReport } from "./premortem.ts";
@@ -69,27 +69,30 @@ export function createPremortemStage(i: PremortemStageInput): PremortemStage {
     warnings.push(`The pre-mortem refused to run on this resumed build: ${withholdIfSecret(i.refusal)}. It is skipped for the rest of the build, and no finding is assumed.`);
   }
 
-  const scheduleFixPhase = async (ctx: PhaseHookContext): Promise<PhaseHookOutcome> => {
+  const scheduleFixPhase = async (ctx: PhaseHookContext, findings: readonly Finding[]): Promise<PhaseHookOutcome> => {
     const fixPhase = ctx.phase + 1;
     const specPath = nextPhaseSpecPath(ctx.specPath, ctx.phase, false);
     const specAbs = repoRelToAbs(i.repoDir, specPath);
-    const specExisted = await stat(specAbs).then(() => true, () => false);
+    const specBefore = await readFile(specAbs, "utf8").catch(() => null);
     await mkdir(dirname(specAbs), { recursive: true });
-    await writeFile(specAbs, buildFixPhaseSpec(fixPhase, open), "utf8");
+    await writeFile(specAbs, buildFixPhaseSpec(fixPhase, findings), "utf8");
     const markerAbs = repoRelToAbs(i.repoDir, i.buildCompletePath);
     const marker = await readFile(markerAbs, "utf8").catch(() => null);
     await rm(markerAbs, { force: true });
+    const paths = marker !== null ? [specPath, i.buildCompletePath] : [specPath];
     try {
-      await commitPaths(i.repoDir, `chore: pre-mortem fix phase ${String(fixPhase)} for OSA run ${i.runId}`, marker !== null ? [specPath, i.buildCompletePath] : [specPath]);
+      await commitPaths(i.repoDir, `chore: pre-mortem fix phase ${String(fixPhase)} for OSA run ${i.runId}`, paths);
     } catch (err) {
-      // No fix stage was committed, so the build must not look finished: put the marker back and drop the spec this call wrote.
+      // No fix stage was committed, so the build must not look finished: unstage what this call staged, then put back the marker and the spec as they were.
+      await unstagePaths(i.repoDir, paths).catch(() => undefined);
       if (marker !== null) await writeFile(markerAbs, marker, "utf8");
-      if (!specExisted) await rm(specAbs, { force: true });
+      if (specBefore === null) await rm(specAbs, { force: true });
+      else await writeFile(specAbs, specBefore, "utf8");
       throw err;
     }
     fixPhasesUsed++;
-    warnings.push(`The pre-mortem found ${String(open.length)} proven problem(s) after the last stage, so OSA added fix stage ${String(fixPhase)}.`);
-    await i.events.emit("premortem_fix_phase", { phase: fixPhase, findings: open.map((f) => f.id) });
+    warnings.push(`The pre-mortem found ${String(findings.length)} proven problem(s) after the last stage, so OSA added fix stage ${String(fixPhase)}.`);
+    await i.events.emit("premortem_fix_phase", { phase: fixPhase, findings: findings.map((f) => f.id) });
     return { extraPhases: 1 };
   };
 
@@ -112,14 +115,18 @@ export function createPremortemStage(i: PremortemStageInput): PremortemStage {
     });
     open = verdict.open;
     if (verdict.couldNotRun !== null) warnings.push(`The pre-mortem of stage ${String(ctx.phase)} could not be carried out (${verdict.couldNotRun}).`);
+    if (verdict.suite === "could_not_run" && verdict.unconfirmed.length > 0) {
+      warnings.push(`The pre-mortem could not run this project's tests, so it cannot confirm ${String(verdict.unconfirmed.length)} finding(s) as fixed. They stay open and no extra fix stage is added for them.`);
+    }
     const dir = await writePremortemReport(i.repoDir, i.runId, verdict);
     await commitPaths(i.repoDir, `chore: pre-mortem for phase ${String(ctx.phase)} of OSA run ${i.runId}`, [dir]);
-    if (!ctx.isFinalPhase || open.length === 0) return { contextBlock: premortemContextBlock(open), outcome: undefined, verdict };
+    const needsFix = open.filter((f) => !verdict.unconfirmed.includes(f.id));
+    if (!ctx.isFinalPhase || needsFix.length === 0) return { contextBlock: premortemContextBlock(open), outcome: undefined, verdict };
     if (fixPhasesUsed >= i.premortem.fixPhases) {
       warnings.push(`${String(open.length)} proven problem(s) are still open after ${String(fixPhasesUsed)} fix stage(s), the limit set by premortem.fixPhases.`);
       return { contextBlock: premortemContextBlock(open), outcome: undefined, verdict };
     }
-    const outcome = await scheduleFixPhase(ctx);
+    const outcome = await scheduleFixPhase(ctx, needsFix);
     return { contextBlock: premortemContextBlock(open), outcome, verdict };
   };
 

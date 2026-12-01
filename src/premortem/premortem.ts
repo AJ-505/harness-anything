@@ -14,6 +14,7 @@ import { createSandbox } from "../agents/application.ts";
 import type { Sandbox } from "../agents/application.ts";
 import { findSecret } from "../memory/secrets.ts";
 import { runProcess } from "../util/exec.ts";
+import { filteredProcessEnv, withoutCredentials } from "../util/safe-env.ts";
 import { repoRelToAbs } from "../util/paths.ts";
 
 /** What a secret-looking piece of text is replaced with everywhere it would be written (reports, handoffs, fix specs). */
@@ -73,6 +74,9 @@ export interface Finding {
   readonly regressionTest: string | null;
 }
 
+/** The project's test suite at the committed HEAD: passed, failed, or could not be run at all (no install, no runner, no test script). */
+export type SuiteOutcome = "passed" | "failed" | "could_not_run";
+
 export interface PremortemVerdict {
   readonly phase: number;
   readonly open: readonly Finding[];
@@ -82,6 +86,10 @@ export interface PremortemVerdict {
   readonly unverified: readonly string[];
   readonly downgraded: readonly string[];
   readonly couldNotRun: string | null;
+  /** The suite result, or null when no earlier finding was reported fixed, so the suite was not needed. */
+  readonly suite: SuiteOutcome | null;
+  /** Open findings reported fixed with passing output that the suite could not confirm (suite `could_not_run`). */
+  readonly unconfirmed: readonly string[];
 }
 
 function hasEvidence(e: z.infer<typeof EvidenceSchema> | null): e is z.infer<typeof EvidenceSchema> {
@@ -93,24 +101,31 @@ function screenEvidence(e: { readonly command: string; readonly output: string }
   return looksLikeSecret(e.command) || looksLikeSecret(e.output) ? { command: WITHHELD, output: WITHHELD } : { command: e.command, output: e.output };
 }
 
-/** A fixed recheck closes a finding only with a passing run of the same repro command, and only when the project's suite passed. */
-function closes(f: Finding, r: z.infer<typeof RecheckSchema> | undefined, suitePassed: boolean): boolean {
-  if (r === undefined || r.status !== "fixed" || !suitePassed) return false;
+/** A fixed recheck with a passing run of the finding's own repro command (exit code 0, nothing secret-looking). The suite is not considered. */
+function reproPasses(f: Finding, r: z.infer<typeof RecheckSchema> | undefined): boolean {
+  if (r === undefined || r.status !== "fixed") return false;
   const e = r.evidence;
   if (e === null || !hasEvidence(e) || e.exit_code !== 0) return false;
   if (f.command === WITHHELD || e.command.trim() !== f.command.trim()) return false;
   return !looksLikeSecret(e.command) && !looksLikeSecret(e.output);
 }
 
-export function evaluatePremortem(phase: number, earlier: readonly Finding[], report: PremortemReport, suitePassed = false): PremortemVerdict {
+/** A fixed recheck closes a finding only with a passing run of the same repro command, and only when the project's suite passed. */
+function closes(f: Finding, r: z.infer<typeof RecheckSchema> | undefined, suite: SuiteOutcome | null): boolean {
+  return suite === "passed" && reproPasses(f, r);
+}
+
+export function evaluatePremortem(phase: number, earlier: readonly Finding[], report: PremortemReport, suite: SuiteOutcome | null = null): PremortemVerdict {
   const rechecks = new Map(report.rechecks.map((r) => [r.id, r] as const));
   const closed: Finding[] = [];
   const carried: Finding[] = [];
+  const unconfirmed: string[] = [];
   for (const f of earlier) {
     const r = rechecks.get(f.id);
-    if (closes(f, r, suitePassed)) closed.push(f);
+    if (closes(f, r, suite)) closed.push(f);
     else if (r !== undefined && r.status === "still-failing" && hasEvidence(r.evidence)) carried.push({ ...f, output: screenEvidence(r.evidence).output });
     else carried.push(f);
+    if (suite === "could_not_run" && reproPasses(f, r)) unconfirmed.push(f.id);
   }
   const newlyConfirmed: Finding[] = [];
   const refuted: string[] = [];
@@ -134,7 +149,7 @@ export function evaluatePremortem(phase: number, earlier: readonly Finding[], re
       regressionTest: h.regression_test === null ? null : withholdIfSecret(h.regression_test),
     });
   });
-  return { phase, open: [...carried, ...newlyConfirmed], newlyConfirmed, closed, refuted, unverified, downgraded, couldNotRun: null };
+  return { phase, open: [...carried, ...newlyConfirmed], newlyConfirmed, closed, refuted, unverified, downgraded, couldNotRun: null, suite, unconfirmed };
 }
 
 function renderEarlier(earlier: readonly Finding[]): string {
@@ -178,8 +193,8 @@ export interface PremortemInput {
   readonly events: EventSink;
   readonly timeoutMs: number;
   readonly sandboxFactory?: (repoDir: string) => Promise<Sandbox>;
-  /** Test seam: whether the project's test script passes at the repository's committed HEAD. */
-  readonly runSuite?: (repoDir: string) => Promise<boolean>;
+  /** Test seam: the project's test script at the repository's committed HEAD. */
+  readonly runSuite?: (repoDir: string) => Promise<SuiteOutcome>;
 }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -252,31 +267,51 @@ function npmCliScript(): string | null {
 /** The project's test suite has its own limit: the pre-mortem call's `timeoutMs` is for the model, not for the suite. */
 const SUITE_TIMEOUT_MS = 600_000;
 
+function declaresDependencies(text: string | null): boolean {
+  if (text === null) return false;
+  try {
+    const dependencies = z.record(z.string(), z.unknown());
+    const pkg = z.looseObject({ dependencies: dependencies.optional(), devDependencies: dependencies.optional() }).parse(JSON.parse(text));
+    return Object.keys(pkg.dependencies ?? {}).length > 0 || Object.keys(pkg.devDependencies ?? {}).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Whether the project's `test` script passes at the repository's committed HEAD. It runs in a fresh copy of that commit,
- * never in the sandbox the agent worked in (the agent may have edited that one). No package.json, no test script, or no
- * npm to run it with: false.
+ * The outcome of the project's `test` script at the repository's committed HEAD. It runs in a fresh copy of that commit,
+ * never in the sandbox the agent worked in (the agent may have edited that one), with the copy's remotes removed and
+ * credentials kept out of its environment. Nothing is installed: a project whose dependencies the copy does not have, or
+ * that has no test script, or whose runner cannot be started, is `could_not_run`.
  */
-export async function suitePassesAtHead(repoDir: string): Promise<boolean> {
+export async function suitePassesAtHead(repoDir: string): Promise<SuiteOutcome> {
   const dir = await mkdtemp(`${tmpdir()}/premortem-suite-`);
   try {
     const cloneDir = `${dir}/repo`;
     const clone = await runProcess({ command: "git", args: ["clone", "--local", "--no-hardlinks", "--quiet", repoDir, cloneDir], cwd: dir, timeoutMs: 120_000 });
-    if (clone.exitCode !== 0) return false;
+    if (clone.exitCode !== 0) return "could_not_run";
+    const remotes = await runProcess({ command: "git", args: ["remote"], cwd: cloneDir, timeoutMs: 60_000 });
+    if (remotes.exitCode !== 0) return "could_not_run";
+    for (const name of remotes.stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "")) {
+      const removed = await runProcess({ command: "git", args: ["remote", "remove", name], cwd: cloneDir, timeoutMs: 60_000 });
+      if (removed.exitCode !== 0) return "could_not_run";
+    }
     const pkg = await readFile(`${cloneDir}/package.json`, "utf8").catch(() => null);
+    if (!hasTestScript(pkg) || (declaresDependencies(pkg) && !existsSync(`${cloneDir}/node_modules`))) return "could_not_run";
     const cli = npmCliScript();
-    if (!hasTestScript(pkg) || cli === null) return false;
-    const run = await runProcess({ command: process.execPath, args: [cli, "test"], cwd: cloneDir, timeoutMs: SUITE_TIMEOUT_MS });
-    return run.exitCode === 0;
+    if (cli === null) return "could_not_run";
+    const run = await runProcess({ command: process.execPath, args: [cli, "test"], cwd: cloneDir, env: withoutCredentials(filteredProcessEnv()), timeoutMs: SUITE_TIMEOUT_MS });
+    if (run.timedOut || run.exitCode === null) return "could_not_run";
+    return run.exitCode === 0 ? "passed" : "failed";
   } catch {
-    return false;
+    return "could_not_run";
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined);
   }
 }
 
 function unverifiedVerdict(i: PremortemInput, reason: string): PremortemVerdict {
-  return { phase: i.phase, open: [...i.earlier], newlyConfirmed: [], closed: [], refuted: [], unverified: [], downgraded: [], couldNotRun: withholdIfSecret(reason) };
+  return { phase: i.phase, open: [...i.earlier], newlyConfirmed: [], closed: [], refuted: [], unverified: [], downgraded: [], couldNotRun: withholdIfSecret(reason), suite: null, unconfirmed: [] };
 }
 
 /** Runs the pre-mortem. Never throws: anything that goes wrong comes back as `couldNotRun`, and earlier findings stay open. */
@@ -297,8 +332,18 @@ export async function runPremortem(i: PremortemInput): Promise<PremortemVerdict>
     unverified: verdict.unverified.length,
     downgraded: verdict.downgraded.length,
     couldNotRun: verdict.couldNotRun,
+    suite: verdict.suite,
+    unconfirmed: verdict.unconfirmed.length,
   });
   return verdict;
+}
+
+/** The verdict to discard when the real repository differs from `before` as read after `during`; null when it does not. */
+async function discardIfChanged(i: PremortemInput, before: RepoState, during: string): Promise<PremortemVerdict | null> {
+  const changes = repoChanges(before, await readRepoState(i.repoDir));
+  if (changes === null) return null;
+  await i.events.emit("premortem_repo_changed", { phase: i.phase, during, changed: changes.fields, differences: changes.details });
+  return unverifiedVerdict(i, `the repository changed during ${during} (${changes.fields.join(", ")}), so the pre-mortem's verdict was discarded`);
 }
 
 async function checkInSandbox(i: PremortemInput): Promise<PremortemVerdict> {
@@ -306,15 +351,14 @@ async function checkInSandbox(i: PremortemInput): Promise<PremortemVerdict> {
   try {
     const before = await readRepoState(i.repoDir);
     const reply = await askUntilReadable(i, sandbox.dir);
-    const after = await readRepoState(i.repoDir);
-    const changes = repoChanges(before, after);
-    if (changes !== null) {
-      await i.events.emit("premortem_repo_changed", { phase: i.phase, changed: changes.fields, differences: changes.details });
-      return unverifiedVerdict(i, `the repository changed while the pre-mortem ran (${changes.fields.join(", ")}), so its verdict was discarded`);
-    }
+    const changedDuringCall = await discardIfChanged(i, before, "the model call");
+    if (changedDuringCall !== null) return changedDuringCall;
     if ("failed" in reply) return unverifiedVerdict(i, reply.failed);
-    const suitePassed = reply.report.rechecks.some((r) => r.status === "fixed") ? await (i.runSuite ?? suitePassesAtHead)(i.repoDir) : false;
-    return evaluatePremortem(i.phase, i.earlier, reply.report, suitePassed);
+    if (!reply.report.rechecks.some((r) => r.status === "fixed")) return evaluatePremortem(i.phase, i.earlier, reply.report, null);
+    const suite = await (i.runSuite ?? suitePassesAtHead)(i.repoDir);
+    const changedDuringSuite = await discardIfChanged(i, before, "the test suite");
+    if (changedDuringSuite !== null) return changedDuringSuite;
+    return evaluatePremortem(i.phase, i.earlier, reply.report, suite);
   } finally {
     try {
       await sandbox.cleanup();
@@ -424,6 +468,7 @@ export function premortemNotes(v: PremortemVerdict): string[] {
   const lines = [
     `Pre-mortem of stage ${String(v.phase)}: ${String(v.newlyConfirmed.length)} new problem(s) proven, ${String(v.refuted.length)} suspected problem(s) disproven, ${String(v.closed.length)} earlier problem(s) shown fixed, ${String(v.open.length)} still open.`,
   ];
+  if (v.suite !== null) lines.push(`Test suite at the committed HEAD: ${v.suite}.`);
   for (const f of v.open) lines.push(`Still open: ${f.claim}`);
   return lines;
 }
@@ -461,6 +506,17 @@ const FindingSchema = z.strictObject({
   regressionTest: z.string().nullable(),
 });
 
+/** A finding read back from an earlier report is screened as a new one is, so no secret-looking text reaches a prompt or a fix spec. */
+function screenPriorFinding(f: z.infer<typeof FindingSchema>): Finding {
+  return {
+    ...f,
+    claim: withholdIfSecret(f.claim),
+    location: f.location === null ? null : withholdIfSecret(f.location),
+    regressionTest: f.regressionTest === null ? null : withholdIfSecret(f.regressionTest),
+    ...screenEvidence(f),
+  };
+}
+
 /** The open findings a resumed build carries in, or the reason they cannot be read. A missing, corrupt or misshapen report is never "no findings". */
 export type PriorFindings = { readonly ok: true; readonly open: readonly Finding[] } | { readonly ok: false; readonly reason: string };
 
@@ -475,5 +531,5 @@ export async function readOpenFindings(repoDir: string, runId: string, phase: nu
     return { ok: false, reason: `the pre-mortem report for phase ${String(phase)} is not valid JSON (${rel})` };
   }
   const parsed = z.looseObject({ open: z.array(FindingSchema) }).safeParse(raw);
-  return parsed.success ? { ok: true, open: parsed.data.open } : { ok: false, reason: `the pre-mortem report for phase ${String(phase)} is malformed (${rel})` };
+  return parsed.success ? { ok: true, open: parsed.data.open.map(screenPriorFinding) } : { ok: false, reason: `the pre-mortem report for phase ${String(phase)} is malformed (${rel})` };
 }

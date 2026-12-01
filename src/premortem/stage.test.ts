@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { StageError } from "../domain/errors.ts";
 import type { ProviderId, RunConfig } from "../domain/run.ts";
@@ -15,12 +15,14 @@ import { MemoryEventSink } from "../osa/events.ts";
 import { tempGitRepo } from "../osa/fixtures.test.ts";
 import { choosePremortemProvider, createPremortemStage } from "./stage.ts";
 import type { PremortemProviderChoice, PremortemStageInput } from "./stage.ts";
+import type { Finding } from "./premortem.ts";
 
 type PremortemConfig = OsaConfig["premortem"];
 
 const RUN_ID = "22222222-2222-4222-8222-222222222222";
 const CLAIM = "the parser crashes on an empty input";
 const SPEC = "specs/PHASE_1_SPEC.md";
+const PHASE_2_SPEC = "specs/PHASE_2_SPEC.md";
 const PAIR = ["claude-code", "codex-cli"] as const;
 const WITHHELD = "[withheld: looks like a secret]";
 const SECRET = `ghp_${"Q".repeat(36)}`;
@@ -198,6 +200,61 @@ test("the final phase: when the fix stage cannot be committed, BUILD_COMPLETE.md
   await stat(`${repoDir}/BUILD_COMPLETE.md`);
   await assert.rejects(stat(`${repoDir}/specs/PHASE_2_SPEC.md`));
   assert.ok(stage.warnings().some((w) => /could not/.test(w)));
+  assert.equal(git(repoDir, "diff", "--cached", "--name-only"), "", "nothing is left staged");
+  assert.equal(git(repoDir, "status", "--porcelain"), "", "the working tree is clean");
+});
+
+test("the final phase: when the fix stage cannot be committed and a fix spec already existed, that spec is put back as it was", async () => {
+  const repoDir = await repoWithBuildComplete();
+  await mkdir(`${repoDir}/specs`, { recursive: true });
+  await writeFile(`${repoDir}/${PHASE_2_SPEC}`, "original spec\n", "utf8");
+  git(repoDir, "add", "--", PHASE_2_SPEC);
+  git(repoDir, "commit", "-q", "-m", "existing spec");
+  await writeFile(`${repoDir}/.git/hooks/commit-msg`, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
+  const { stage } = stageFor(repoDir, premortem());
+  const result = await stage.afterPhase(phaseCtx(1, true), ok);
+  assert.equal(result.outcome, undefined);
+  assert.equal(await readFile(`${repoDir}/${PHASE_2_SPEC}`, "utf8"), "original spec\n");
+  assert.equal(git(repoDir, "diff", "--cached", "--name-only"), "", "nothing is left staged");
+  assert.equal(git(repoDir, "status", "--porcelain"), "", "the working tree is clean");
+});
+
+async function repoWithDeclaredDependencies(): Promise<string> {
+  const dir = await repoWithBuildComplete();
+  await writeFile(`${dir}/package.json`, JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { test: 'node -e "process.exit(0)"' }, devDependencies: { typescript: "7.0.2" } }), "utf8");
+  git(dir, "add", "--", "package.json");
+  git(dir, "commit", "-q", "-m", "declare dependencies");
+  return dir;
+}
+
+const earlierFinding = (id: string, claim: string): Finding => ({ id, phase: 1, claim, severity: "high", location: null, command: `node scripts/${id}.ts`, output: "boom", regressionTest: null });
+
+const RECHECK_FIXED_PM1_1 = JSON.stringify({
+  hypotheses: [],
+  rechecks: [{ id: "PM1-1", status: "fixed", evidence: { command: "node scripts/PM1-1.ts", output: "ok", exit_code: 0 } }],
+});
+
+test("when the suite could not run, a finding reported fixed gets no extra fix stage, and the warning says so", async () => {
+  const repoDir = await repoWithDeclaredDependencies();
+  const { stage } = stageFor(repoDir, premortem(), RECHECK_FIXED_PM1_1, { earlier: [earlierFinding("PM1-1", "the first defect")] });
+  const result = await stage.afterPhase(phaseCtx(2, true), ok);
+  assert.equal(result.outcome, undefined);
+  await stat(`${repoDir}/BUILD_COMPLETE.md`);
+  await assert.rejects(stat(`${repoDir}/specs/PHASE_3_SPEC.md`));
+  assert.ok(stage.warnings().includes("The pre-mortem could not run this project's tests, so it cannot confirm 1 finding(s) as fixed. They stay open and no extra fix stage is added for them."));
+  assert.deepEqual(stage.open().map((f) => f.id), ["PM1-1"]);
+  const md = await readFile(`${repoDir}/runs/${RUN_ID}/premortem/phase-2.md`, "utf8");
+  assert.match(md, /could_not_run/);
+});
+
+test("when the suite could not run, a finding not reported fixed still gets the fix stage, and that stage lists only that finding", async () => {
+  const repoDir = await repoWithDeclaredDependencies();
+  const { stage } = stageFor(repoDir, premortem(), RECHECK_FIXED_PM1_1, { earlier: [earlierFinding("PM1-1", "the first defect"), earlierFinding("PM1-2", "the second defect")] });
+  const result = await stage.afterPhase(phaseCtx(2, true), ok);
+  assert.deepEqual(result.outcome, { extraPhases: 1 });
+  const spec = await readFile(`${repoDir}/specs/PHASE_3_SPEC.md`, "utf8");
+  assert.ok(spec.includes("the second defect"));
+  assert.ok(!spec.includes("the first defect"));
 });
 
 test("a failed final phase schedules no fix stage and runs no pre-mortem check", async () => {

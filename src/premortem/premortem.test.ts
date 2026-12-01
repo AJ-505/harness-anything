@@ -5,7 +5,7 @@ import { InternalError } from "../domain/errors.ts";
 import { MemoryEventSink } from "../osa/events.ts";
 import { scriptedTextCall, tempGitRepo } from "../osa/fixtures.test.ts";
 import type { Finding, PremortemReport, PremortemInput } from "./premortem.ts";
-import { buildFixPhaseSpec, buildPremortemPrompt, evaluatePremortem, premortemContextBlock, readOpenFindings, runPremortem, writePremortemReport } from "./premortem.ts";
+import { buildFixPhaseSpec, buildPremortemPrompt, evaluatePremortem, premortemContextBlock, readOpenFindings, runPremortem, suitePassesAtHead, writePremortemReport } from "./premortem.ts";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import type { Sandbox } from "../agents/application.ts";
@@ -89,7 +89,7 @@ test("evaluatePremortem: refuted and unverified hypotheses are listed by claim a
 
 test("evaluatePremortem: an earlier finding rechecked fixed with evidence is closed and leaves open", () => {
   const earlier = [finding({ id: "PM1-1" })];
-  const v = evaluatePremortem(2, earlier, report({ rechecks: [{ id: "PM1-1", status: "fixed", evidence: { command: "node scripts/empty.ts", output: "ok", exit_code: 0 } }] }), true);
+  const v = evaluatePremortem(2, earlier, report({ rechecks: [{ id: "PM1-1", status: "fixed", evidence: { command: "node scripts/empty.ts", output: "ok", exit_code: 0 } }] }), "passed");
   assert.deepEqual(v.closed, earlier);
   assert.deepEqual(v.open, []);
 });
@@ -98,13 +98,13 @@ type Recheck = PremortemReport["rechecks"][number];
 
 test("evaluatePremortem: a fixed recheck closes a finding only with exit code 0, the finding's own repro command, and a passing test suite", () => {
   const earlier = [finding({ id: "PM1-1", command: "node scripts/empty.ts" })];
-  const closes = (evidence: Recheck["evidence"], suitePassed: boolean): boolean =>
-    evaluatePremortem(2, earlier, report({ rechecks: [{ id: "PM1-1", status: "fixed", evidence }] }), suitePassed).closed.length === 1;
-  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 1 }, true), false, "a failing exit code");
-  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok" }, true), false, "no exit code");
-  assert.equal(closes({ command: "node scripts/other.ts", output: "ok", exit_code: 0 }, true), false, "another command");
-  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 0 }, false), false, "the test suite did not pass");
-  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 0 }, true), true);
+  const closes = (evidence: Recheck["evidence"], suite: "passed" | "failed"): boolean =>
+    evaluatePremortem(2, earlier, report({ rechecks: [{ id: "PM1-1", status: "fixed", evidence }] }), suite).closed.length === 1;
+  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 1 }, "passed"), false, "a failing exit code");
+  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok" }, "passed"), false, "no exit code");
+  assert.equal(closes({ command: "node scripts/other.ts", output: "ok", exit_code: 0 }, "passed"), false, "another command");
+  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 0 }, "failed"), false, "the test suite did not pass");
+  assert.equal(closes({ command: "node scripts/empty.ts", output: "ok", exit_code: 0 }, "passed"), true);
 });
 
 test("evaluatePremortem: a confirmed hypothesis whose evidence looks like a secret stays open, with its command and output withheld", () => {
@@ -126,7 +126,7 @@ test("evaluatePremortem: a finding whose recheck evidence looks like a secret ca
         { id: "PM1-2", status: "still-failing", evidence: { command: "node scripts/two.ts", output: `leaked ${SECRET}`, exit_code: 1 } },
       ],
     }),
-    true,
+    "passed",
   );
   assert.deepEqual(v.closed, []);
   assert.deepEqual(v.open.map((f) => f.id), ["PM1-1", "PM1-2"]);
@@ -313,6 +313,15 @@ test("runPremortem: a timed-out call is not repeated", async () => {
 
 const CLOSING_REPLY = JSON.stringify({ hypotheses: [], rechecks: [{ id: "PM1-1", status: "fixed", evidence: { command: "node scripts/empty.ts", output: "ok", exit_code: 0 } }] });
 
+async function commitFiles(dir: string, files: Readonly<Record<string, string>>): Promise<string> {
+  for (const [rel, text] of Object.entries(files)) await writeFile(`${dir}/${rel}`, text, "utf8");
+  execFileSync("git", ["add", "--", ...Object.keys(files)], { cwd: dir });
+  execFileSync("git", ["commit", "-q", "-m", "fixture files"], { cwd: dir });
+  return dir;
+}
+
+const packageJson = (test: string, extra: Record<string, unknown> = {}): string => JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { test }, ...extra });
+
 async function repoWithPackageJson(testScript: string | null): Promise<string> {
   const repoDir = await tempGitRepo();
   if (testScript !== null) {
@@ -337,8 +346,88 @@ test("readOpenFindings: a resumed build reads back the open findings of the last
   const repo = await mkdtemp(`${tmpdir()}/premortem-read-`);
   const runId = "33333333-3333-4333-8333-333333333333";
   const open = [finding()];
-  await writePremortemReport(repo, runId, { phase: 2, open, newlyConfirmed: open, closed: [], refuted: [], unverified: [], downgraded: [], couldNotRun: null });
+  await writePremortemReport(repo, runId, { phase: 2, open, newlyConfirmed: open, closed: [], refuted: [], unverified: [], downgraded: [], couldNotRun: null, suite: null, unconfirmed: [] });
   assert.deepEqual(await readOpenFindings(repo, runId, 2), { ok: true, open });
+});
+
+test("readOpenFindings: a secret-looking claim, location, command, output or regression test in an earlier report is withheld, as for a new finding", async () => {
+  const repo = await tempGitRepo();
+  const runId = "33333333-3333-4333-8333-333333333333";
+  const leaked = finding({ id: "PM1-1", claim: `key ${SECRET}`, location: `src/${SECRET}.ts`, regressionTest: `token ${SECRET}` });
+  const leakedOutput = finding({ id: "PM1-2", claim: "second", command: "node scripts/two.ts", output: `token=${SECRET}` });
+  await mkdir(`${repo}/runs/${runId}/premortem`, { recursive: true });
+  await writeFile(`${repo}/runs/${runId}/premortem/phase-2.json`, JSON.stringify({ open: [leaked, leakedOutput] }), "utf8");
+  const prior = await readOpenFindings(repo, runId, 2);
+  assert.equal(prior.ok, true);
+  assert.ok(!JSON.stringify(prior).includes(SECRET));
+  if (!prior.ok) return;
+  assert.equal(prior.open[0]?.claim, WITHHELD);
+  assert.equal(prior.open[0]?.location, WITHHELD);
+  assert.equal(prior.open[0]?.regressionTest, WITHHELD);
+  assert.equal(prior.open[1]?.command, WITHHELD);
+  assert.equal(prior.open[1]?.output, WITHHELD);
+});
+
+test("suitePassesAtHead: the test script does not see a credential inherited from the parent, and the copy it runs in has no origin remote", async () => {
+  const repoDir = await commitFiles(await tempGitRepo(), {
+    "package.json": packageJson("node check-env.mjs"),
+    "check-env.mjs": 'import { execFileSync } from "node:child_process";\nconst remotes = execFileSync("git", ["remote"], { encoding: "utf8" }).trim();\nprocess.exit(process.env.PREMORTEM_FAKE_API_KEY === undefined && remotes === "" ? 0 : 1);\n',
+  });
+  execFileSync("git", ["remote", "add", "origin", repoDir], { cwd: repoDir });
+  process.env["PREMORTEM_FAKE_API_KEY"] = "fake-test-value";
+  try {
+    assert.equal(await suitePassesAtHead(repoDir), "passed");
+  } finally {
+    delete process.env["PREMORTEM_FAKE_API_KEY"];
+  }
+});
+
+test("runPremortem: a test script that changes the real repository is detected after the suite runs, and the verdict is discarded", async () => {
+  const repoDir = await tempGitRepo();
+  await commitFiles(repoDir, {
+    "package.json": packageJson("node plant.mjs"),
+    "plant.mjs": `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(`${repoDir}/planted.txt`)}, "planted\\n");\n`,
+  });
+  const events = new MemoryEventSink();
+  const v = await runPremortem(premortemInput({ repoDir, textCall: scriptedTextCall([CLOSING_REPLY]).call, events, sandboxFactory: () => Promise.resolve(fakeSandbox("/fake/sandbox/repo").sandbox) }));
+  assert.match(v.couldNotRun ?? "", /repository changed/);
+  assert.deepEqual(v.closed, []);
+  assert.deepEqual(v.open.map((f) => f.id), ["PM1-1"]);
+  const changed = events.events.find((e) => e.event === "premortem_repo_changed");
+  assert.ok(Array.isArray(changed?.data["changed"]) && (changed?.data["changed"] as string[]).includes("status"));
+});
+
+test("suitePassesAtHead: a project that declares dependencies the copy does not have is could_not_run; nothing is installed", async () => {
+  const repoDir = await commitFiles(await tempGitRepo(), { "package.json": packageJson('node -e "process.exit(0)"', { devDependencies: { typescript: "7.0.2" } }) });
+  assert.equal(await suitePassesAtHead(repoDir), "could_not_run");
+});
+
+test("evaluatePremortem: when the suite could not run, a finding reported fixed with passing output stays open and is listed as unconfirmed; one not reported fixed is not", () => {
+  const earlier = [finding({ id: "PM1-1", command: "node scripts/empty.ts" }), finding({ id: "PM1-2", claim: "second", command: "node scripts/two.ts" })];
+  const v = evaluatePremortem(
+    2,
+    earlier,
+    report({
+      rechecks: [
+        { id: "PM1-1", status: "fixed", evidence: { command: "node scripts/empty.ts", output: "ok", exit_code: 0 } },
+        { id: "PM1-2", status: "unverified", evidence: null },
+      ],
+    }),
+    "could_not_run",
+  );
+  assert.equal(v.suite, "could_not_run");
+  assert.deepEqual(v.closed, []);
+  assert.deepEqual(v.open.map((f) => f.id), ["PM1-1", "PM1-2"]);
+  assert.deepEqual(v.unconfirmed, ["PM1-1"]);
+});
+
+test("runPremortem: the suite result is recorded in the verdict and in the premortem_check event", async () => {
+  const events = new MemoryEventSink();
+  const repoDir = await commitFiles(await tempGitRepo(), { "package.json": packageJson('node -e "process.exit(0)"', { devDependencies: { typescript: "7.0.2" } }) });
+  const v = await runPremortem(premortemInput({ repoDir, textCall: scriptedTextCall([CLOSING_REPLY]).call, events, sandboxFactory: () => Promise.resolve(fakeSandbox("/fake/sandbox/repo").sandbox) }));
+  assert.equal(v.suite, "could_not_run");
+  assert.deepEqual(v.unconfirmed, ["PM1-1"]);
+  assert.equal(events.events.find((e) => e.event === "premortem_check")?.data["suite"], "could_not_run");
 });
 
 test("readOpenFindings: a missing, corrupt or misshapen report is a refusal with a reason, never 'no findings' and never a throw", async () => {

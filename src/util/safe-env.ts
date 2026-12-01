@@ -17,6 +17,15 @@ export function withoutOsaSecrets(env: Readonly<Record<string, string>>): Record
   return out;
 }
 
+/** The parent's environment with its undefined entries dropped. */
+export function filteredProcessEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined) env[k] = v;
+  }
+  return env;
+}
+
 /** {@link withoutOsaSecrets} plus every credential-looking variable that is not a provider's own. Pure. */
 export function withoutCredentials(env: Readonly<Record<string, string>>): Record<string, string> {
   const out: Record<string, string> = {};
