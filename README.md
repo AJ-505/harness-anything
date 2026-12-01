@@ -13,7 +13,8 @@ Early. Read this table before assuming a feature exists.
 | Pre-mortem review agent | **Working**, off by default (`premortem.mode: "on"`), see [docs/osa/PREMORTEM.md](docs/osa/PREMORTEM.md) |
 | Formal-verification gates | Planned |
 | Adapt layer: Profile, Scout, Match, Assemble, Port, Prove | Planned |
-| Kiro port (steering and hooks) | Planned |
+| Kiro power (Agent Plugins 1.0.0: MCP tools, skills, steering) | **Working**, see [Use as a Kiro power](#use-as-a-kiro-power) |
+| Kiro port (Kiro CLI as an `osa` provider) | Planned |
 
 The design is in [docs/harness-anything-v1.md](docs/harness-anything-v1.md).
 
@@ -47,6 +48,21 @@ osa "Build a command line tool that counts the words in text files and prints a 
 
 Full usage of the base harness (MCP server, stages, configuration, exit codes) is in
 [docs/osa/OSA_README.md](docs/osa/OSA_README.md).
+
+## Use as a Kiro power
+
+This repository is also a Kiro power (Agent Plugins 1.0.0). Install it from the repository root:
+
+```
+kiro-cli powers install /path/to/harness-anything
+```
+
+The first start installs the power's dependencies automatically, then connects the `harness-anything` MCP server. Ask Kiro to use the harness-anything power, or to plan, spec and build a feature. Kiro then follows the three-step flow: `osa_plan`, `osa_spec`, `osa_build`, with an explicit confirmation before each stage.
+
+- Power overview and steering: [POWER.md](POWER.md), [dev.kiro/INSTRUCTIONS.md](dev.kiro/INSTRUCTIONS.md), [dev.kiro/steering/harness-anything.md](dev.kiro/steering/harness-anything.md).
+- Skill: [skills/harness-anything/SKILL.md](skills/harness-anything/SKILL.md).
+- Kiroween submission notes and the remaining owner decisions: [KIROWEEN.md](KIROWEEN.md).
+- Live test evidence: [docs/KIRO_POWER_TEST.md](docs/KIRO_POWER_TEST.md).
 
 ## Built on OSA
 
