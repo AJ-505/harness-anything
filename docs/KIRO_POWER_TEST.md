@@ -1,6 +1,6 @@
 # Kiro power test evidence
 
-Date: 2026-12-01. Tested commit: `4c7232c` (`kiro: fix the power flow and make a clean install work`). Kiro CLI 2.37.1, agent engine v3, KAS 0.66.70, MCP protocol `2025-11-25`. Node v24.14.1, git 2.53.0. Power name `harness-anything`, MCP server `power-harness-anything-harness-anything`.
+Date: 2026-12-01. Tested commit: `4c7232c` (`kiro: fix the power flow and make a clean install work`). Kiro CLI 2.37.1, agent engine v3, KAS 0.66.70, MCP protocol `2025-11-25`. Node v24.14.1, git 2.53.0. Power name `harness-anything`, MCP server `power-harness-anything-harness-anything`. Later commits change only `KIROWEEN.md` and this evidence file; the runtime power files are identical to `4c7232c`.
 
 ## Clean install
 
