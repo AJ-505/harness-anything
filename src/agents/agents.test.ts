@@ -284,6 +284,14 @@ test("the sandbox is a real git clone of the COMMITTED state only, and is remove
   await assert.rejects(createSandbox(`${repoDir}/does-not-exist`), (e: unknown) => e instanceof StageError && /git clone failed/.test(e.message));
 });
 
+test("the sandbox has no origin remote, so nothing inside it can push back to the repository, and it still holds the committed HEAD", async () => {
+  const repoDir = await tempGitRepo();
+  const sb = await createSandbox(repoDir);
+  assert.equal(execFileSync("git", ["remote"], { cwd: sb.dir }).toString().trim(), "");
+  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: sb.dir }).toString().trim(), execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoDir }).toString().trim());
+  await sb.cleanup();
+});
+
 test("application report: evidence.json + a plain-language report.md; notes say how many requirements worked", async () => {
   const repoDir = await tempGitRepo();
   const v = evaluateEvidence(criteria, ApplicationReportSchema.parse({ criteria: [{ id: "AC1", status: "met", summary: "worked", evidence: ev("node wc.js a.txt", "a.txt: 5") }, { id: "AC2", status: "unmet", summary: "crashed", evidence: [] }] }));

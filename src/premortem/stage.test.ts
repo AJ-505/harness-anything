@@ -14,6 +14,7 @@ import type { PhaseHookContext } from "../dispatch/driver-loop.ts";
 import { MemoryEventSink } from "../osa/events.ts";
 import { tempGitRepo } from "../osa/fixtures.test.ts";
 import { choosePremortemProvider, createPremortemStage } from "./stage.ts";
+import type { PremortemProviderChoice, PremortemStageInput } from "./stage.ts";
 
 type PremortemConfig = OsaConfig["premortem"];
 
@@ -21,6 +22,9 @@ const RUN_ID = "22222222-2222-4222-8222-222222222222";
 const CLAIM = "the parser crashes on an empty input";
 const SPEC = "specs/PHASE_1_SPEC.md";
 const PAIR = ["claude-code", "codex-cli"] as const;
+const WITHHELD = "[withheld: looks like a secret]";
+const SECRET = `ghp_${"Q".repeat(36)}`;
+const pick = (r: PremortemProviderChoice): string | null => (r.ok ? r.provider : null);
 
 const ok: RunResult = { ok: true, exitCode: 0, turns: [], halt: null, problems: [], warnings: [] };
 
@@ -65,7 +69,7 @@ function fakeSandboxFactory(): (repoDir: string) => Promise<Sandbox> {
   return async () => ({ dir: await mkdtemp(`${tmpdir()}/premortem-sandbox-`), cleanup: () => Promise.resolve() });
 }
 
-function stageFor(repoDir: string, pm: PremortemConfig, text: string = REPORT) {
+function stageFor(repoDir: string, pm: PremortemConfig, text: string = REPORT, extra: Partial<PremortemStageInput> = {}) {
   const { call, calls } = fakeTextCall(text);
   const stage = createPremortemStage({
     repoDir,
@@ -79,6 +83,7 @@ function stageFor(repoDir: string, pm: PremortemConfig, text: string = REPORT) {
     textCall: call,
     events: new MemoryEventSink(RUN_ID),
     sandboxFactory: fakeSandboxFactory(),
+    ...extra,
   });
   return { stage, calls };
 }
@@ -87,27 +92,28 @@ function phaseCtx(phase: number, isFinalPhase: boolean): PhaseHookContext {
   return { phase, specPath: SPEC, isFinalPhase, runConfig: {} as RunConfig };
 }
 
-test("choosePremortemProvider: an explicit provider that cannot execute throws", () => {
-  assert.throws(
-    () => choosePremortemProvider(premortem({ provider: "codex-cli" }), PAIR, (p) => p !== "codex-cli"),
-    StageError,
-  );
+test("choosePremortemProvider: an explicit provider that cannot execute is a warning, not a throw", () => {
+  const r = choosePremortemProvider(premortem({ provider: "codex-cli" }), PAIR, (p) => p !== "codex-cli");
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? "" : r.warning, /codex-cli/);
 });
 
 test("choosePremortemProvider: an explicit provider that can execute is used, whatever the pair holds", () => {
-  assert.equal(choosePremortemProvider(premortem({ provider: "opencode-cli" }), PAIR, () => true), "opencode-cli");
+  assert.equal(pick(choosePremortemProvider(premortem({ provider: "opencode-cli" }), PAIR, () => true)), "opencode-cli");
 });
 
-test("choosePremortemProvider: with no explicit provider, pair[0] is picked when it can execute", () => {
-  assert.equal(choosePremortemProvider(premortem(), PAIR, () => true), "claude-code");
+test("choosePremortemProvider: with no explicit provider, seat 1 (pair[1]) is picked when it can execute", () => {
+  assert.equal(pick(choosePremortemProvider(premortem(), PAIR, () => true)), "codex-cli");
 });
 
-test("choosePremortemProvider: with no explicit provider, pair[1] is picked when pair[0] cannot execute", () => {
-  assert.equal(choosePremortemProvider(premortem(), PAIR, (p) => p === "codex-cli"), "codex-cli");
+test("choosePremortemProvider: with no explicit provider, seat 0 (pair[0]) is picked when seat 1 cannot execute", () => {
+  assert.equal(pick(choosePremortemProvider(premortem(), PAIR, (p) => p === "claude-code")), "claude-code");
 });
 
-test("choosePremortemProvider: when neither seat can execute it throws", () => {
-  assert.throws(() => choosePremortemProvider(premortem(), PAIR, () => false), StageError);
+test("choosePremortemProvider: when neither seat can execute it is a warning, not a throw", () => {
+  const r = choosePremortemProvider(premortem(), PAIR, () => false);
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? "" : r.warning, /pre-mortem/);
 });
 
 test("a non-final phase: no outcome, the finding claim is in the context block, and the report is written and committed under runs/<runId>/premortem", async () => {
@@ -152,4 +158,80 @@ test("when RunResult.ok is false the textCall is never called and no outcome is 
   assert.equal(calls.length, 0);
   assert.equal(result.outcome, undefined);
   assert.equal(result.verdict, null);
+});
+
+test("a provider call that throws is a warning: afterPhase resolves with no outcome and the build goes on", async () => {
+  const repoDir = await tempGitRepo();
+  const stage = createPremortemStage({
+    repoDir,
+    runId: RUN_ID,
+    prdPath: "baby_prd.md",
+    contextPath: "context.md",
+    buildCompletePath: "BUILD_COMPLETE.md",
+    premortem: premortem(),
+    provider: "claude-code",
+    modelOverride: null,
+    textCall: () => Promise.reject(new Error("pipe closed")),
+    events: new MemoryEventSink(RUN_ID),
+    sandboxFactory: fakeSandboxFactory(),
+  });
+  const result = await stage.afterPhase(phaseCtx(1, false), ok);
+  assert.equal(result.outcome, undefined);
+  assert.ok(stage.warnings().some((w) => /pipe closed/.test(w)));
+});
+
+test("a report that cannot be written is a warning: afterPhase resolves and the build goes on", async () => {
+  const repoDir = await tempGitRepo();
+  await writeFile(`${repoDir}/runs`, "a file where the report directory must be\n", "utf8");
+  const { stage } = stageFor(repoDir, premortem());
+  const result = await stage.afterPhase(phaseCtx(1, false), ok);
+  assert.equal(result.outcome, undefined);
+  assert.ok(stage.warnings().length > 0);
+});
+
+test("the final phase: when the fix stage cannot be committed, BUILD_COMPLETE.md is kept, no fix stage is scheduled, and a warning says so", async () => {
+  const repoDir = await repoWithBuildComplete();
+  await writeFile(`${repoDir}/.git/hooks/commit-msg`, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
+  const { stage } = stageFor(repoDir, premortem());
+  const result = await stage.afterPhase(phaseCtx(1, true), ok);
+  assert.equal(result.outcome, undefined);
+  await stat(`${repoDir}/BUILD_COMPLETE.md`);
+  await assert.rejects(stat(`${repoDir}/specs/PHASE_2_SPEC.md`));
+  assert.ok(stage.warnings().some((w) => /could not/.test(w)));
+});
+
+test("a failed final phase schedules no fix stage and runs no pre-mortem check", async () => {
+  const repoDir = await repoWithBuildComplete();
+  const { stage, calls } = stageFor(repoDir, premortem());
+  const failed: RunResult = { ok: false, exitCode: 6, turns: [], halt: null, problems: ["the phase failed"], warnings: [] };
+  const result = await stage.afterPhase(phaseCtx(2, true), failed);
+  assert.equal(calls.length, 0);
+  assert.equal(result.outcome, undefined);
+  await stat(`${repoDir}/BUILD_COMPLETE.md`);
+});
+
+test("no secret-looking evidence reaches a committed file: the report and the fix spec carry the withheld marker instead", async () => {
+  const repoDir = await repoWithBuildComplete();
+  const leaking = JSON.stringify({
+    hypotheses: [{ claim: CLAIM, severity: "high", status: "confirmed", location: null, evidence: { command: "node leak.mjs", output: `token ${SECRET}` }, regression_test: null }],
+    rechecks: [],
+  });
+  const { stage } = stageFor(repoDir, premortem(), leaking);
+  const result = await stage.afterPhase(phaseCtx(1, true), ok);
+  assert.deepEqual(result.outcome, { extraPhases: 1 }, "the withheld finding is still open, so a fix stage is scheduled");
+  const json = await readFile(`${repoDir}/runs/${RUN_ID}/premortem/phase-1.json`, "utf8");
+  const md = await readFile(`${repoDir}/runs/${RUN_ID}/premortem/phase-1.md`, "utf8");
+  const spec = await readFile(`${repoDir}/specs/PHASE_2_SPEC.md`, "utf8");
+  for (const text of [json, md, spec]) assert.ok(!text.includes(SECRET));
+  assert.ok(spec.includes(WITHHELD));
+  assert.ok(!stage.warnings().join("\n").includes(SECRET));
+});
+
+test("a refused resume runs no check and says it refused, because the last phase's findings cannot be read", async () => {
+  const repoDir = await tempGitRepo();
+  const { stage, calls } = stageFor(repoDir, premortem(), REPORT, { refusal: "the findings of phase 1 cannot be read (the report is corrupt)" });
+  const result = await stage.afterPhase(phaseCtx(2, false), ok);
+  assert.equal(calls.length, 0);
+  assert.equal(result.outcome, undefined);
+  assert.ok(stage.warnings().some((w) => /refused/.test(w) && /cannot be read/.test(w)));
 });
