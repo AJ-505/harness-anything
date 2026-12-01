@@ -1,6 +1,6 @@
-# Pre-mortem agent (plug-in, off by default)
+# Pre-mortem agent (on by default; set mode to "off" to disable)
 
-Set `"premortem": { "mode": "on" }` in `osa.config.json`.
+To turn it off, set `"premortem": { "mode": "off" }` in `osa.config.json`.
 
 ## What it does
 
@@ -52,7 +52,7 @@ Reports are in `runs/<run-id>/premortem/phase-<n>.md` and `.json`, and are commi
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `"off"` | `"on"` runs the pre-mortem after each phase |
+| `mode` | `"on"` | `"on"` runs the pre-mortem after each phase; `"off"` disables it |
 | `maxHypotheses` | `8` | Most hypotheses per phase (1 to 30) |
 | `fixPhases` | `2` | Most extra fix phases after the last phase (0 to 4) |
 | `timeoutMs` | `1800000` | Time limit for one pre-mortem call. A call that times out is not repeated. |
