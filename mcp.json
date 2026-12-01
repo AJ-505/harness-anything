@@ -4,7 +4,7 @@
     "harness-anything": {
       "type": "stdio",
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/src/cli/main.ts", "mcp"]
+      "args": ["${PLUGIN_ROOT}/scripts/mcp-launcher.mjs"]
     }
   }
 }
