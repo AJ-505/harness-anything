@@ -10,7 +10,7 @@ The `harness-anything` MCP server provides a full coding harness. Work in a git 
 ## First activation
 
 1. Run `npm ci` inside the power directory (no build step; Node 22.18+ runs TypeScript directly).
-2. Call `doctor`. If any check fails, stop and report; do not work around it.
+2. Call `doctor` with `repo_dir` = repository root. If any check fails, stop and report; do not work around it.
 
 ## One-shot build flow
 

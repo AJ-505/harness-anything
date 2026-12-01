@@ -14,7 +14,7 @@ Harness Anything is a good coding harness out of the box, plus an optional layer
 
 1. Requirements: Node.js 22.18 or newer, git, and at least one AI coding tool already signed in (Claude Code, Codex CLI, Antigravity CLI, OpenCode, or GitHub Copilot CLI; Kiro drives this power but is not yet a provider inside the harness). The target must be a git repository with at least one commit.
 2. First activation: run `npm ci` in the power's own directory so `zod` and `@modelcontextprotocol/sdk` are installed. No build step is needed; Node runs the TypeScript sources directly. If `npm ci` fails, stop and tell the person; do not install anything globally without asking.
-3. Health check: call the `doctor` tool, or run `node <power-root>/src/cli/main.ts doctor`. Every check must pass before trusting the other tools.
+3. Health check: call the `doctor` MCP tool with `repo_dir` set to the repository root, or run `node <power-root>/src/cli/main.ts doctor`. Every check must pass before trusting the other tools.
 
 ## Tools
 
@@ -42,7 +42,7 @@ Supporting tools:
 - `osa_build` runs the plan -> spec -> build -> independent review pipeline in a sandboxed git worktree. Never claim a build succeeded until `osa_status` reports success; a failed check stays failed; do not silence errors.
 - The person confirms the plan in their own chat. The fingerprint ties the yes to exactly that plan; if the plan file changes, re-show it and re-ask.
 - Treat run artifacts under `.osa/` as records; do not edit them by hand.
-- Kiro drives this power; inside, the harness dispatches to its own provider CLIs (Claude Code, Codex CLI, Antigravity CLI, OpenCode, Copilot CLI). Kiro CLI as an `osa` provider is a planned "Kiro port", not shipped. Prefer steering docs in `.kiro/steering/`, hooks in `.kiro/hooks/`, and this power's own skills over ad-hoc instructions.
+- Kiro drives this power; inside, the harness dispatches to its own provider CLIs (Claude Code, Codex CLI, Antigravity CLI, OpenCode, Copilot CLI). Kiro CLI as an `osa` provider is a planned "Kiro port", not shipped. Prefer steering docs in `.kiro/steering/`, hooks in `.kiro/hooks/`, and this power's own skills over ad-hoc instructions. This power ships `.kiro/steering/`; hooks are read from the target project's `.kiro/hooks/` if present.
 - Nothing in this power changes safety rules: no secrets in memory, no force-pushes, no merging; this power itself never merges anything.
 
 ## Reference
