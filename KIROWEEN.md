@@ -18,7 +18,7 @@ One power bundles MCP tools + steering + skills + memory; inside, the harness it
 
 ## How Kiro is used
 
-- Kiro CLI 2.37.1 (agent engine v3) installs this power from a local path or GitHub URL (`kiro-cli powers install <path>`).
+- Kiro CLI 2.37.1 (agent engine v3) installs this power from a local path (`kiro-cli powers install <path>`). Kiro IDE can import a power from a GitHub repository URL.
 - Activation loads the 14 tools, the skill, `dev.kiro/INSTRUCTIONS.md`, and `dev.kiro/steering/`.
 - Live evidence in `docs/KIRO_POWER_TEST.md`: install, `mcp.connect.ok`, `mcp.listTools.ok`, all 14 tools listed in a Kiro chat, and a real `doctor` tool call that returned `ok: true`.
 - Kiro drives the power; inside, `osa` dispatches to Claude Code, Codex CLI, Antigravity CLI, OpenCode, or Copilot CLI. Kiro CLI as an `osa` provider is a planned port, not shipped.
