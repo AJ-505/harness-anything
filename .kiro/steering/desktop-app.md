@@ -17,6 +17,7 @@ The spec lives in `.kiro/specs/harnessify-desktop/` (requirements, design, tasks
 - Treat every engine, provider or run-folder string as untrusted. Use text nodes by default. Markdown goes only through `SafeMarkdown`, which runs DOMPurify last. There is no `dangerouslySetInnerHTML` anywhere else.
 - Keep the renderer sandboxed (context isolation on, no Node). Each IPC method is typed, and every handler checks the sender and validates its arguments.
 - Resolve any path that comes from engine data with `realpath`, and only open it if it lies inside the run folder.
+- Commit references from `build-turns.json` reach git only if they match `^[0-9a-f]{7,64}$`, and always after `--end-of-options`.
 - Never display, log or serialise a secret. Secrets go through `safeStorage` and are passed only into the environment of engine child processes.
 - No telemetry. The only network calls are the update manifest and download, and links the user has confirmed.
 

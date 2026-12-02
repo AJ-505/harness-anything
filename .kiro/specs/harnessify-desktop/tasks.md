@@ -14,7 +14,7 @@ Every milestone ends with a **Checks** list. Each check is a yes or no question 
 
 - [ ] 1. Repository scaffold
   - Create the Electron 45.x + TypeScript + React app, built with electron-builder 26.x.
-  - Add a LICENSE, a README, a root `/.kiro` (copied from `docs/desktop-app/.kiro` of the OSA repo) and `docs/KIRO_USAGE.md`.
+  - Add a LICENSE, a README, a root `/.kiro` (copied from the `.kiro/` folder at the root of this spec repository: `.kiro/specs/harnessify-desktop/` and `.kiro/steering/desktop-app.md`) and `docs/KIRO_USAGE.md`.
   - Add CI on Windows, macOS and Linux: lint, typecheck, Vitest and Playwright.
   - Add a lint rule banning `dangerouslySetInnerHTML` outside `SafeMarkdown`, and banning `shell: true`.
   - _Requirements: 18.1, 21.1, 21.2_
@@ -58,7 +58,7 @@ Every milestone ends with a **Checks** list. Each check is a yes or no question 
   - _Requirements: 3.5, 3.6, 3.7, 20.3_
 
 - [ ] 8. Status derivation and the DONE or FAILED line
-  - Derive status from `mcp-result.json`, `progress.json`, the stored report (GAP-02) and the last event, labelled "derived by the app".
+  - Derive status in the order of Requirement 4.2: the final-state files (`mcp-result.json`, and `cli-result.json` from the worktree CLI; the later `finished_at` wins), the stored report (GAP-02), `progress.json`, then the last event. Label it "derived by the app".
   - Show the exit-code name table.
   - Show the no-recent-activity estimate.
   - Use `status --json` when GAP-01 lands.
@@ -93,11 +93,11 @@ Every milestone ends with a **Checks** list. Each check is a yes or no question 
   - Suite runs, the fix turn and the reviewer card.
   - Continuity failures from the exit code.
   - The stage rail.
-  - `git diff` through argv arrays between ledger commits.
-  - _Requirements: 6.6, 10.3, 10.4, 10.5, 10.6, 10.7, 10.12_
+  - `git diff` through argv arrays between ledger commits. Refs must match `^[0-9a-f]{7,64}$` and follow `--end-of-options`; a test feeds a ref of `--output=<path>` and checks that it is refused and no file is written.
+  - _Requirements: 6.6, 6.10, 10.3, 10.4, 10.5, 10.6, 10.7, 10.12_
 
 - [ ] 13. Research, spec, warnings and usage panels
-  - Research items grouped by provider, and spec critics (or "skipped: no pool").
+  - Research items grouped by provider, and spec critics (or "no critics ran", derived from the config or from a missing `spec_swarm_started`; the engine emits no event for this case).
   - De-duplicated warnings.
   - Token usage, with "credits: not recorded by the engine".
   - _Requirements: 10.1, 10.2, 10.8, 10.9_
@@ -152,8 +152,8 @@ Every milestone ends with a **Checks** list. Each check is a yes or no question 
   - Show `seats_resolved.reseated` with the previous and new seats.
   - _Requirements: 9.6, 13.4_
 
-- [ ] 20. Cancel (blocked by GAP-01 and GAP-05)
-  - Show "cancel requested" until the engine reports cancelled. Never kill processes and never edit files.
+- [ ] 20. Cancel (blocked by GAP-01 and GAP-05, both built in a worktree and not merged; see GAP-20)
+  - Spawn `harnessify cancel <id>` with `cwd` set to the run's repo. Show "cancel requested" until `cli-result.json` (or `mcp-result.json`) records `cancelled: true`. Never kill processes and never edit files.
   - _Requirements: 11.1, 11.2_
 
 - [ ] 21. Carry on, re-attach and the close-window notice
@@ -161,7 +161,7 @@ Every milestone ends with a **Checks** list. Each check is a yes or no question 
   - Carry on from `build_paused`.
   - _Requirements: 11.3, 11.4, 11.7_
 
-- [ ] 22. Resume (blocked by GAP-01)
+- [ ] 22. Resume (blocked by GAP-01, built in a worktree and not merged, and by GAP-21 for runs not planned through `osa_plan`)
   - Enabled only for failed or cancelled runs. Show the reason from `build_resume_refused`. Show the cut-off commit and ask before accepting it.
   - _Requirements: 11.5, 11.6_
 

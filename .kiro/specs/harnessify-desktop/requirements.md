@@ -10,17 +10,21 @@ Harnessify is a general-purpose, model-agnostic harness for any goal: you bring 
 4. One approval gate.
 5. A build by builder and reviewer seats across providers (Claude Code, Codex, OpenCode, Antigravity, Kiro CLI), with a test-suite gate, a single fix turn and a review.
 
-The engine is a Node/TypeScript CLI (`osa` today; the `harnessify` bin is specified but not built) plus an MCP server.
+The engine is a Node/TypeScript CLI (`osa` in the installed build; the `harnessify` bin is built in a worktree but not merged) plus an MCP server.
 
 This document specifies a desktop app that sits on that CLI, as the Claude Code and Codex desktop apps sit on theirs. No AI coding assistant sits between the app and the engine. The app issues every command itself.
 
-**Where this comes from.** These requirements convert the output of OSA run `94f78d8c-0aa2-4e3c-9a73-bd16309f69bf` into Kiro's format. That output is `runs/94f78d8c-.../baby-prd.md`, `research/report.md` and `spec/PHASE_1_SPEC.md`, including its "Implications" criteria S1 to S12. They are checked against the engine code at commit `d0ce603` on branch `spec/desktop-app`.
+**Where this comes from.** These requirements convert the output of OSA run `94f78d8c-0aa2-4e3c-9a73-bd16309f69bf` into Kiro's format. That output is `runs/94f78d8c-.../baby-prd.md`, `research/report.md` and `spec/PHASE_1_SPEC.md`, including its "Implications" criteria S1 to S12. They are checked against the engine repository `Kaide-LABS/osa`:
+
+- Commit `d0ce603` on branch `spec/desktop-app` holds the spec inputs (`docs/desktop-app/inputs/`). Its parent is `7595219`, and it adds only docs: its `src/` tree is identical to `7595219`'s.
+- Engine source cited as existing was read from the installed OSA build: branch `feat/retry-roles-redteam`, HEAD `7595219`.
+- The `harnessify` CLI was read from the worktree branch `feat/harnessify-cli`, commit `d4f5713` (OSA run `e310d865`), which is not merged into the installed build.
 
 **How status is marked.** Engine behaviour is marked as follows:
 
-- **[engine: exists]**: the behaviour is in the code today.
-- **[engine: specified]**: a written spec exists but no code does. This applies to the `harnessify` verbs in `docs/desktop-app/inputs/harnessify-cli-spec.md`.
-- **[engine: GAP-nn]**: the CLI must add it. See `design.md` § Engine gaps.
+- **[engine: exists @ feat/retry-roles-redteam 7595219]**, shortened to **[engine: exists]**: the behaviour is in the installed engine code today.
+- **[in progress: worktree]**: the code is built on branch `feat/harnessify-cli` (`d4f5713`) but not merged into the installed engine. This applies to the `harnessify` bin and its `watch`, `status`, `resume` and `cancel` verbs, desktop notifications, the start-of-run seat summary and the provider notes (Kiro note), specified in `docs/desktop-app/inputs/harnessify-cli-spec.md`. Source: `src/cli/harnessify/` on that branch.
+- **[engine: GAP-nn]**: planned; the CLI must add it. See `design.md` § Engine gaps.
 
 A requirement that depends on a gap is still a requirement for the app. Its task in `tasks.md` is blocked until that gap is closed.
 
@@ -28,7 +32,7 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 
 - **Engine**: the OSA/Harnessify CLI, `dist/cli/main.js`, run on the user's own Node.js 22 or newer.
 - **Run**: one pass of the flow, identified by a UUID run id.
-- **Engine state folder**: `<repo>/.osa/runs/<id>/`. It is git-ignored and holds `events.jsonl`, `measurements.json`, `prd.lock.json`, `spec-gate.json`, `resume-state.json`, `progress.json`, `build-turns.json`, `suite-runs.json`, `parts.json`, `handoff/`, and the MCP-path files `mcp-result.json` and `mcp-gate.json`.
+- **Engine state folder**: `<repo>/.osa/runs/<id>/`. It is git-ignored and holds `events.jsonl`, `measurements.json`, `prd.lock.json`, `spec-gate.json`, `resume-state.json`, `progress.json`, `build-turns.json`, `suite-runs.json`, `parts.json`, `handoff/`, and the MCP-path files `mcp-result.json` and `mcp-gate.json`. With the worktree CLI [in progress: worktree], a run started from a terminal also has `cli-run.json` `{runId, pid, host, startedAt}`, `cli-result.json` (same shape as `mcp-result.json`) and, after a cancel, `cancel-request.json` `{runId, requestedAt}`.
 - **Artifact folder**: `<repo>/runs/<id>/`. It is committed by the engine and holds `baby-prd.md`, `research/`, `spec/`, `spec-swarm/`, `step14/`, `application/` and `summary.md`.
 - **Event log**: `.osa/runs/<id>/events.jsonl`. It is append-only, and each line is `{schema_version, at, run_id, event, data}`.
 - **Seat**: a provider plus model pair that holds a role. `providers.pair` and `providers.seatModels` set seat 0 and seat 1.
@@ -84,9 +88,9 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 
 #### Acceptance Criteria
 
-1. WHEN the engine provides `harnessify status <id> --json` [engine: specified, GAP-01], THE SYSTEM SHALL use its snapshot as the status. The snapshot fields are runId, folder, status, stage, eventCount, lastEventType and verification.
+1. WHEN the engine provides `harnessify status <id> --json` [in progress: worktree, GAP-01], THE SYSTEM SHALL use its snapshot as the status. The snapshot fields are runId, folder, status (`running`, `completed`, `failed` or `cancelled`), stage, eventCount, lastEventType and verification.
 2. UNTIL GAP-01 and GAP-02 are closed, THE SYSTEM SHALL derive the status from these files, in this order:
-   - `mcp-result.json` (`report`, `error`, `cancelled`, `abandoned`)
+   - the final-state files: `mcp-result.json` (`report`, `error`, `cancelled`, `abandoned`) and, from the worktree CLI, `cli-result.json`; when both parse, the later `finished_at` wins
    - the stored run report (GAP-02)
    - `progress.json`
    - the last event
@@ -120,10 +124,11 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 3. THE SYSTEM SHALL show the decisions of a run: the architecture decision (`spec_assumption` events that start "Architecture decision"), the lateral architecture result (`lateral_arch_done`), the implication review (`implication_done` and the spec's "Implications" section), and `resume-state.json`. There is no separate decisions file, so the app SHALL label this view "collected by the app" [engine: GAP-18].
 4. THE SYSTEM SHALL show the handoff records (`.osa/runs/<id>/handoff/<phase>/NNN-<role>-<provider>.json`) as structured cards. Each card shows role, provider, model tier, status, work done, next steps, open questions and halt. A card SHALL never show raw JSON by default.
 5. THE SYSTEM SHALL show the step 14 notes (`runs/<id>/step14/executor-context.md`, `phase-N-handoff.md`, `phase-N-summary.md`).
-6. THE SYSTEM SHALL show diffs for a turn or a phase. It SHALL compute them by running `git diff` with an argument array, no shell, between the `head_before` and `head_after` or `commits` recorded in `build-turns.json`. The engine stores no diffs.
+6. THE SYSTEM SHALL show diffs for a turn or a phase. It SHALL compute them by running `git diff` with an argument array, no shell, between the `head_before` and `head_after` or `commits` recorded in `build-turns.json`. The engine stores no diffs. Those references are untrusted data (criterion 10).
 7. THE SYSTEM SHALL show the evidence: `runs/<id>/application/report.md` and `evidence.json`, plus the output of `osa evidence --repo-dir <dir> --run-id <id> --json`.
 8. WHEN the app opens a file named by engine data, THE SYSTEM SHALL resolve its real path, following symbolic links and relative segments. It SHALL refuse the file unless the real path lies inside that run's artifact or engine state folder.
 9. THE SYSTEM SHALL cap the size of an opened artifact at 5 MB. A larger artifact SHALL show a "show more" or "open as text file" control. The app SHALL never execute an artifact or open it with the system handler.
+10. WHEN the app passes a commit reference read from `build-turns.json` (`head_before`, `head_after`, `commits`) to git, THE SYSTEM SHALL accept it only if it matches `^[0-9a-f]{7,64}$`, and SHALL place `--end-of-options` before the references in the argument array. IF a reference fails the check, THEN THE SYSTEM SHALL refuse the diff and show the reason, so that a reference such as `--output=<path>` can never make git write a file.
 
 ### Requirement 7: Safe rendering of untrusted text
 
@@ -169,7 +174,7 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 3. WHEN the user accepts a risky assumption, THE SYSTEM SHALL record the acceptance by its 1-based number or exact text, and send it with the approval [engine: GAP-04; the MCP equivalent is `osa_build.accepted_assumptions`].
 4. WHEN the user corrects a risky assumption, THE SYSTEM SHALL send `{target, correction}` with the approval [engine: GAP-04; the MCP equivalent is `osa_build.assumption_corrections`]. After the engine writes `assumption_corrected`, the app SHALL show the correction.
 5. THE SYSTEM SHALL require every risky assumption, from the plan and from the spec, to be accepted or corrected before Approve is enabled.
-6. WHEN the user changes the builder or reviewer seat or model at the gate, THE SYSTEM SHALL write the change to `providers.pair` and `providers.seatModels`, or `roles`, in `osa.config.json` through the config editor (Requirement 14). It SHALL then approve. The engine re-reads seats when a run is carried on from the gate and emits `seats_resolved` with `reseated`, `previous` and `now` [engine: exists, commit c822c2f].
+6. WHEN the user changes the builder or reviewer seat or model at the gate, THE SYSTEM SHALL write the change to `providers.pair` and `providers.seatModels`, or `roles`, in `osa.config.json` through the config editor (Requirement 14). It SHALL then approve. The engine re-reads seats when a run is carried on from the gate and emits `seats_resolved` with `reseated`, `previous` and `now` [engine: exists @ feat/retry-roles-redteam 7595219, commit c822c2f: `src/osa/pipeline.ts`, `src/osa/seats.ts`, `src/mcp/tools/osa.ts`].
 7. IF the engine refuses the approval because the seats changed while the run is parked (SEATS_CHANGED_AT_GATE), THEN THE SYSTEM SHALL explain the refusal and offer "cancel the gate, then approve again".
 8. WHEN the user approves, THE SYSTEM SHALL send the spec hash it showed. IF the engine reports a different hash, THEN THE SYSTEM SHALL refuse to approve and reload the gate.
 9. WHEN the user declines, THE SYSTEM SHALL send the engine's cancel decision. The run SHALL stay resumable from its saved spec.
@@ -181,7 +186,7 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL show research items per provider from `research_item_done` (`slug`, `status`, `provider`, `attempts`, `uncertain`), `research_validated`, `research_routed` and `research_swarm`, grouped by provider.
-2. THE SYSTEM SHALL show spec critics from `spec_swarm_started`, `spec_critic_done`, `spec_swarm_merged` and `spec_swarm_skipped`. WHEN the swarm is skipped because no pool is set, THE SYSTEM SHALL say so.
+2. THE SYSTEM SHALL show spec critics from `spec_swarm_started`, `spec_critic_done`, `spec_swarm_merged` and `spec_swarm_skipped`. The engine emits `spec_swarm_skipped` only with the reason "token cap reached" or "no critic produced output" (`src/osa/pipeline.ts`, `src/osa/spec-swarm-stage.ts`); it emits nothing when no pool is set or the level is light. WHEN `providers.pool` is unset or the run's level is light, or the run has no `spec_swarm_started` event, THE SYSTEM SHALL show "no critics ran" and give the reason it derived, labelled "derived by the app".
 3. THE SYSTEM SHALL show build turns per seat and phase from `build-turns.json`: phase, part, slot, archetype, provider, model, state, purpose, start and end. WHEN turn events exist [engine: GAP-08], THE SYSTEM SHALL use them instead of polling the ledger.
 4. THE SYSTEM SHALL show suite runs from `test_suite_run` (`kind`, `phase`, `result`, `duration_ms`) and `suite-runs.json`, with a link to `suite-output/<id>.log` rendered as untrusted text.
 5. THE SYSTEM SHALL show the single fix turn: the ledger entry with `purpose: "fix"`, labelled "fix turn (1 of 1)".
@@ -199,11 +204,11 @@ A requirement that depends on a gap is still a requirement for the app. Its task
 
 #### Acceptance Criteria
 
-1. WHEN the user cancels a running run, THE SYSTEM SHALL issue the engine's cancel command [engine: specified `harnessify cancel <id>`, GAP-01 and GAP-05]. It SHALL show "cancel requested" until the engine reports cancelled.
+1. WHEN the user cancels a running run, THE SYSTEM SHALL issue the engine's cancel command, `harnessify cancel <id>` run with the run's repo as its working folder [in progress: worktree, GAP-01 and GAP-05]. It SHALL show "cancel requested" until the run's final-state file records `cancelled: true`.
 2. THE SYSTEM SHALL NOT kill engine processes itself in normal use, and SHALL NOT edit run files to force a state.
 3. WHEN the user closes the last window while a run the app started is live, THE SYSTEM SHALL show a notice that the run continues and keeps using provider usage, with the choices Cancel run and Keep running.
 4. WHEN the app starts again, THE SYSTEM SHALL re-attach to live runs from their run files and continue following their event logs.
-5. WHEN the user resumes a failed or cancelled run, THE SYSTEM SHALL issue `harnessify resume <id>` [engine: specified, GAP-01]. IF the run is not failed or cancelled, THEN THE SYSTEM SHALL disable Resume and give the reason.
+5. WHEN the user resumes a failed or cancelled run, THE SYSTEM SHALL issue `harnessify resume <id>` [in progress: worktree, GAP-01; it resumes only runs planned through `osa_plan` whose build started]. IF the run is not failed or cancelled, THEN THE SYSTEM SHALL disable Resume and give the reason.
 6. WHEN a resume is refused (`build_resume_refused`), THE SYSTEM SHALL show the engine's reason. WHEN the engine needs a cut-off commit to be accepted, it SHALL show the commit and ask before passing it.
 7. WHEN a run is paused after a phase (`build_paused`), THE SYSTEM SHALL show "paused after phase N of M" with a Carry on control that resumes it.
 

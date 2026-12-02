@@ -8,8 +8,8 @@ The Kiro files already sit at the repository root: `/.kiro/specs/harnessify-desk
 
 | File | What it is |
 |---|---|
-| `.kiro/specs/harnessify-desktop/requirements.md` | 21 user stories, each with numbered acceptance criteria in EARS form (WHEN ... THE SYSTEM SHALL ...), 141 criteria in total |
-| `.kiro/specs/harnessify-desktop/design.md` | The architecture and the decisions behind it: stack, engine path, components, interfaces, security, packaging and signing, telemetry, accessibility, testing, backlog status, the 19 engine gaps with the exact CLI interfaces to add, and Kiroween guidance with a 170-second demo outline |
+| `.kiro/specs/harnessify-desktop/requirements.md` | 21 user stories, each with numbered acceptance criteria in EARS form (WHEN ... THE SYSTEM SHALL ...), 142 criteria in total |
+| `.kiro/specs/harnessify-desktop/design.md` | The architecture and the decisions behind it: stack, engine path, components, interfaces, security, packaging and signing, telemetry, accessibility, testing, backlog status, the 21 engine gaps with the exact CLI interfaces to add, and Kiroween guidance with a 170-second demo outline |
 | `.kiro/specs/harnessify-desktop/tasks.md` | 38 ordered tasks, one pull request each, every one citing requirement numbers, grouped into the milestones v0.1 to v0.4 and Later, with yes-or-no checks per milestone |
 | `.kiro/steering/desktop-app.md` | Short rules for agents working on the app |
 | `inputs/` | The seven input documents the spec was grounded in |
@@ -22,27 +22,27 @@ The spec was produced by **OSA run `94f78d8c-0aa2-4e3c-9a73-bd16309f69bf`**, whi
 - `research/report.md`: 38 research items. The independent cross-check verdict is **issues**: of 60 claims checked, 5 were contradicted, 1 was unsupported and 10 could not be verified, and 14 planted instructions were removed from the sources.
 - `spec/PHASE_1_SPEC.md`: the decisions plus 12 implication criteria. No spec critics ran, because no provider pool was set.
 
-That output was then converted by hand into Kiro's format and checked against the engine code at commit `d0ce603`. **This spec was not written in Kiro.** For Kiroween, list it as pre-existing work alongside the OSA engine, and build the app itself with Kiro.
+That output was then converted by hand into Kiro's format and checked against the engine repository `Kaide-LABS/osa`: commit `d0ce603` on branch `spec/desktop-app` holds the inputs (its `src/` is identical to its parent `7595219`), and engine source cited as existing was read from the installed build, branch `feat/retry-roles-redteam` at `7595219`. The `harnessify` CLI was read from branch `feat/harnessify-cli` at `d4f5713`, a worktree that is not merged. **This spec was not written in Kiro.** For Kiroween, list it as pre-existing work alongside the OSA engine, and build the app itself with Kiro.
 
 ## What exists today and what is planned
 
-**Exists in the engine:**
+**Exists in the engine** (installed build, `feat/retry-roles-redteam` at `7595219`):
 
 - The `osa` CLI runs one prompt through plan, lock, research, spec, the gate, build and review. Its flags are `--file`, `--repo-dir`, `--level`, `--spec-only`, `--stop-after-spec`, `--yes`, `--accept-risky` and `--json`.
 - `doctor --providers [--live] --json`, `memory ...`, `evidence --json` and the MCP server (`osa mcp`).
 - An append-only event log at `.osa/runs/<id>/events.jsonl`.
 - Run artifacts under `runs/<id>/`.
-- Re-seating at the gate (MCP path), six provider adapters including `kiro-cli`, the research swarm, and the spec swarm when a pool is set.
+- Re-seating at the gate (MCP path; commit `c822c2f`, in `src/osa/pipeline.ts`, `src/osa/seats.ts` and `src/mcp/tools/osa.ts`), six provider adapters including `kiro-cli`, the research swarm, and the spec swarm when a pool is set. The `inputs/osa-backlog.md` entry that places re-seating in a separate worktree predates the merge.
 
-**Specified but not built:**
+**In progress (built in a worktree, not merged):**
 
-- The `harnessify` bin and its `watch`, `status`, `resume` and `cancel` verbs, specified in `inputs/harnessify-cli-spec.md`.
+- The `harnessify` bin and its `watch`, `status`, `resume` and `cancel` verbs, desktop notifications, the start-of-run seat summary and the provider notes with the Kiro note, specified in `inputs/harnessify-cli-spec.md`. They are built on branch `feat/harnessify-cli` at `d4f5713` (OSA run `e310d865`, `src/cli/harnessify/`) and are not in the installed engine. Known limits: the verbs find runs only under the current folder's `.osa/runs` (GAP-20, being fixed), and `resume` works only for runs planned through `osa_plan` (GAP-21).
 
 **Missing for the app** (all listed in `design.md` § 14, with the exact interfaces to add):
 
 - A terminal `run_finished` event.
 - Approve, accept and correct from the CLI.
-- Cancel from another process.
+- Cancel from another process, in the installed engine (the worktree CLI adds it for runs started from a terminal).
 - A liveness heartbeat.
 - A structured model catalogue with credit multipliers.
 - A config schema and validate command.
@@ -65,7 +65,7 @@ That output was then converted by hand into Kiro's format and checked against th
 
 1. Read `requirements.md` § Introduction and Glossary, then `design.md` §§ 1 to 3 and § 14.
 2. Start at `tasks.md` task 1. v0.1 needs no engine change: it reads run folders, and the fixture runs come from run `94f78d8c`.
-3. v0.2 is blocked mostly by GAP-01, GAP-04 and GAP-05. Raise them with the engine owner early.
+3. v0.2 is blocked mostly by GAP-04, and by GAP-01 and GAP-05 until the worktree CLI is merged. Raise them with the engine owner early.
 4. Kiroween: the deadline is 4 December 2026, 2:00 PM PT. Follow `design.md` § 15.1, "Minimum to submit", in order.
 
 ## Unverified items to check before relying on them

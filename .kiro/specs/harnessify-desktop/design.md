@@ -4,7 +4,9 @@ Source: OSA run `94f78d8c-0aa2-4e3c-9a73-bd16309f69bf`. The decisions below come
 
 - `runs/94f78d8c-.../spec/PHASE_1_SPEC.md`, which holds the decisions and their reasons.
 - The research report, `research/report.md`. Its cross-check verdict is **issues**. The corrections are applied below.
-- The engine code at `d0ce603`.
+- The engine repository `Kaide-LABS/osa`. Commit `d0ce603` on branch `spec/desktop-app` holds the spec inputs and has the same `src/` tree as its parent `7595219`. Engine source cited as existing was read from the installed build, branch `feat/retry-roles-redteam` at `7595219`. The `harnessify` CLI was read from branch `feat/harnessify-cli` at `d4f5713` (OSA run `e310d865`, worktree, not merged).
+
+Status tags follow `requirements.md` § Introduction: **[engine: exists @ feat/retry-roles-redteam 7595219]**, **[in progress: worktree]** and **[planned]** (the engine gaps in § 14).
 
 Requirement numbers refer to `requirements.md`.
 
@@ -94,8 +96,8 @@ Every command is launched the same way:
 | Status | derived from files (§3.3) | `status <id> --json` (GAP-01) |
 | Gate | not available from the CLI; MCP `osa_status` only | `gate <id> --json` (GAP-04) |
 | Approve | not available from the CLI (TTY prompt or `--yes`) | `approve <id> --spec-sha256 H [--accept S]... [--correct S=TEXT]... [--decline]` (GAP-04) |
-| Cancel | not available from the CLI | `cancel <id>` (GAP-01, GAP-05) |
-| Resume | not available from the CLI (`--from-spec` refused) | `resume <id> [--accept-cut-off-head SHA]` (GAP-01) |
+| Cancel | not available from the installed CLI | `cancel <id>` [in progress: worktree] (GAP-01, GAP-05) |
+| Resume | not available from the installed CLI (`--from-spec` refused) | `resume <id> [--accept-risky]` [in progress: worktree] (GAP-01); a cut-off-head flag is not in it yet |
 | Doctor | `doctor --providers [--live] --json` | unchanged |
 | Models | from doctor warnings | `models --json` (GAP-10) |
 | Config | app-side schema | `config schema --json`, `config validate --json` (GAP-12) |
@@ -114,15 +116,15 @@ Every command is launched the same way:
 - If the file shrinks, it shows a warning and re-reads.
 - An unknown event goes to a generic row.
 
-`RunStore` reads the state files when they change. They are small: `progress.json`, `build-turns.json`, `suite-runs.json`, `parts.json`, `mcp-result.json`, `mcp-gate.json`, `spec-gate.json`, `resume-state.json` and `prd.lock.json`.
+`RunStore` reads the state files when they change. They are small: `progress.json`, `build-turns.json`, `suite-runs.json`, `parts.json`, `mcp-result.json`, `mcp-gate.json`, `spec-gate.json`, `resume-state.json` and `prd.lock.json`, plus `cli-run.json`, `cli-result.json` and `cancel-request.json` from the worktree CLI [in progress: worktree]. A `cancel-request.json` without a final state shows "cancel requested", not "cancelled".
 
-`harnessify watch --json` does not stream; it prints one object at the end. So live progress always comes from the event log, and snapshots come from `status --json` once that exists.
+`harnessify watch --json` [in progress: worktree] does not stream; it prints one object at the end. The worktree verbs take no `--repo-dir`: they look runs up only under `<cwd>/.osa/runs`, so the app spawns them with `cwd` set to the run's repo (§3.2). So live progress always comes from the event log, and snapshots come from `status --json` once that exists.
 
 ### 3.4 Run ownership
 
 Runs outlive the app window. The app records the pid of every run it starts, in its own data folder, and re-attaches from the run files on launch.
 
-The engine writes no liveness marker. A run with no final state looks "running" forever, so the app shows an *app estimate* of no recent activity (Requirement 4.4) until GAP-06 lands.
+The installed engine writes no liveness marker. The worktree CLI writes `cli-run.json` (pid, host) [in progress: worktree], but no heartbeat. A run with no final state looks "running" forever, so the app shows an *app estimate* of no recent activity (Requirement 4.4) until GAP-06 lands.
 
 ### 3.5 Demoted paths
 
@@ -141,7 +143,7 @@ The MCP tools already have the full gate: per-item accept, corrections, and re-s
 | RunLibrary | scan chosen folders; head and tail reads; sort with live runs first | 2 |
 | RunWatcher | tail events by byte offset; emit typed batches to the renderer, at most every 100 ms | 3, 10 |
 | RunStore | read state and artifact files; derive status; resolve real paths inside the run folder | 4, 5, 6, 15 |
-| GitReader | `git diff` / `git show` with argv arrays, between ledger commits | 6.6 |
+| GitReader | `git diff` / `git show` with argv arrays, between ledger commits; refs checked against `^[0-9a-f]{7,64}$` and placed after `--end-of-options` | 6.6, 6.10 |
 | ConfigStore | load, validate, preserve unknown keys, detect conflicts, atomic write | 14 |
 | SecretStore | `safeStorage`-encrypted blobs in app data; inject into the env | 14.8-14.10 |
 | Notifier | Electron `Notification` with fixed titles | 12 |
@@ -275,6 +277,7 @@ The main process validates every argument. `runId` must match `^[A-Za-z0-9_-]{1,
 8. **Anti-spoofing.** Untrusted text lives in a labelled container with no app styles, forms or buttons, and is capped at 20,000 characters with a "show more" control. Trusted controls sit outside it.
 9. **Fuses.** Set as in Requirement 18.2.
 10. **Defence in depth.** The CSP and isolation do not replace sanitising, and sanitising does not replace them.
+11. **Git arguments (Requirement 6.10).** Commit references read from `build-turns.json` are untrusted and reach git as argv entries, where a value such as `--output=<path>` would be read as an option and could make git write a file. GitReader accepts a reference only if it matches `^[0-9a-f]{7,64}$`, puts `--end-of-options` before the references (`git diff --end-of-options <from> <to>`), and refuses the diff otherwise. The same check applies to the `from` and `to` arguments of `DesktopApi.diff`.
 
 ### 8.2 File access
 
@@ -400,8 +403,8 @@ The target is WCAG 2.2 AA, read through WCAG2ICT, with WAI-ARIA 1.2.
 These engine features exist today and are shown by the app:
 
 - Research swarm (SW3a).
-- Spec swarm (SW4). Its critics run only when `providers.pool` is set; OSA run `94f78d8c` had no pool, so no critics ran.
-- Re-seating at the gate (c822c2f).
+- Spec swarm (SW4). Its critics run only when `providers.pool` is set and the level is not light; OSA run `94f78d8c` had no pool, so no critics ran. In that case the engine emits no event, so the app derives "no critics ran" (Requirement 10.2).
+- Re-seating at the gate: commit `c822c2f`, in `feat/retry-roles-redteam` at `7595219` (`src/osa/pipeline.ts`, `src/osa/seats.ts`, `src/mcp/tools/osa.ts`, tests in `src/mcp/tools/osa-reseat.test.ts`). The `osa-backlog.md` input describes it as built on `feat/reseat-at-gate` in a separate worktree; that entry predates the merge.
 - Kiro provider (`kiro-cli` adapter).
 - Pre-mortem (port pending, § Q and X).
 
@@ -409,29 +412,31 @@ The build swarm (SW5) is **in progress**. Its steps 1 to 3 are merged, and `buil
 
 ## 14. Engine gaps
 
-Each gap names the interface the CLI must add. None of these are built. All are proposals for the engine team.
+Each gap names the interface the CLI must add. None of them is in the installed engine (`feat/retry-roles-redteam` at `7595219`). GAP-01, GAP-05 (in part), GAP-13 and GAP-14 are **in progress**: built on the worktree branch `feat/harnessify-cli` at `d4f5713` (OSA run `e310d865`, source `src/cli/harnessify/`), not merged. The rest are **planned**: proposals for the engine team.
 
 | ID | What is missing (evidence) | Interface to add | Blocks (req) | Roadmap |
 |---|---|---|---|---|
-| GAP-01 | The `harnessify` bin and the `watch`, `status`, `resume` and `cancel` verbs. They are specified in harnessify-cli-spec.md, but package.json has only `osa`, and `src/cli/harnessify/` does not exist. | As specified: `status <id> --json` → `RunSnapshot`; `watch <id> [--json] [--notify]`; `resume <id>`; `cancel <id>`; exit codes 0, 1 and 2. | 4, 11 | v0.1 (status), v0.2 |
+| GAP-01 | **In progress (built in a worktree, not merged).** The `harnessify` bin and the `watch`, `status`, `resume` and `cancel` verbs. In the installed build, package.json has only `osa` and `src/cli/harnessify/` does not exist. On `feat/harnessify-cli` (`d4f5713`) the bin is added and the verbs are built in `src/cli/harnessify/` (`route.ts`, `index.ts`, `run-store.ts`, `control.ts`). | As built there: `status <id> [--json]` → `RunSnapshot` `{runId, folder, status, stage, eventCount, lastEventType, verification}`; `watch <id> [--json] [--notify]`; `resume <id> [--accept-risky]`; `cancel <id>`; exit 0 (success), 1 (failure or unknown run) and 2 (usage). Still to do: merge it, and close GAP-20 and GAP-21. | 4, 11 | v0.1 (status), v0.2 |
 | GAP-02 | No terminal event: `run_finished` is declared in `OSA_EVENT_NAMES` but never emitted. A CLI run's `OsaRunReport` goes only to stdout. | Emit `run_finished {status: completed\|failed\|cancelled\|stopped, exit_code, exit_name, stage, verification{tests,typecheck,reviewVerdict}}` as the last line. Persist the report to `.osa/runs/<id>/report.json` on every path, CLI and MCP. | 4, 10.11, 12 | v0.1 |
 | GAP-03 | No published event schema: `data` is `Record<string, unknown>`. There is name drift: osa_status maps `spec_gate_written`, which is not in `OSA_EVENT_NAMES`. | `osa events schema --json` returns a JSON Schema per event name, with a `schema_version` bump rule. Add a test that every emitted name is declared. | 3, 10 | v0.1 |
 | GAP-04 | The gate is not available from the CLI. Without `--yes` it needs a TTY (`pipeline.ts:891`). Per-item accept and correct exist only in MCP `osa_build`. `--from-spec` is refused (`main.ts:373`). `mcp-gate.json` is written only by MCP. | `--stop-at-gate` (exit 0, writes `.osa/runs/<id>/gate.json` = GateView). `gate <id> --json`. `approve <id> --spec-sha256 H [--accept N\|TEXT]... [--correct N=TEXT]... [--decline]`, using the same rules and refusals as `osa_build`, including SEATS_CHANGED_AT_GATE. | 9 | v0.2 |
-| GAP-05 | No cross-process cancel. MCP `osa_cancel` works only inside its own server process, and the pipeline has no cancel signal (sw5 plan, `pipeline.ts:620`). | The run writes `.osa/runs/<id>/owner.json {pid, pgid, started_at, engine_version}`. `cancel <id>` writes `CANCEL_REQUEST`. The pipeline polls it and aborts with exit 25 and the event `run_cancelled`. The Windows process tree is killed through `taskkill /T /F` by argv. | 11.1 | v0.2 |
-| GAP-06 | No liveness: a run with no final state reads as running forever (harnessify-cli-spec.md § Explicitly out of scope). | `owner.json` plus a `heartbeat {at}` event every 60 s while a turn runs. `status` reports `stale` when the pid is gone and there is no final state. | 4.4, 11 | v0.2 |
+| GAP-05 | **In progress (built in a worktree, not merged) for terminal-started runs.** In the installed build there is no cross-process cancel: MCP `osa_cancel` works only inside its own server process. On `feat/harnessify-cli` (`src/cli/harnessify/control.ts`, `src/cli/main.ts`): a run started from the terminal writes `cli-run.json {runId, pid, host, startedAt}` into `.osa/runs/<id>/` and runs inside the cancel scope (`runCancelScope`, `src/util/exec.ts`). `harnessify cancel <id>` checks the run is running, has `cli-run.json` and is on this host, then creates `cancel-request.json {runId, requestedAt}` (exclusive create). The foreground process polls for it every 500 ms and aborts through the cancel scope, which stops the run's child processes, then writes `cli-result.json` with `cancelled: true`. The cancel command waits up to 30 s for that. After the grace it checks the pid is still alive and is a node process, then runs `taskkill /PID <pid> /T /F` (argv, no shell) on Windows. On POSIX it sends SIGTERM to that single pid, not a process group, and SIGKILL after 5 s. It exits 0 or 1; on failure it removes its request. The cancel emits no dedicated event, and no `run_cancelled` event exists. The app reads `cancelled: true` from `cli-result.json` (or `mcp-result.json`), not an exit code. | Still to do: merge it. Cancel of a run that was not started from a terminal (MCP-started, or on another host) is refused and stays on the MCP path. | 11.1 | v0.2 |
+| GAP-06 | No liveness: a run with no final state reads as running forever (harnessify-cli-spec.md § Explicitly out of scope). The worktree's `cli-run.json` records the pid and host, but nothing reports staleness. | A `heartbeat {at}` event every 60 s while a turn runs, using the pid in `cli-run.json`. `status` reports `stale` when the pid is gone and there is no final state. | 4.4, 11 | v0.2 |
 | GAP-07 | No run listing. osa_status picks only the newest folder by mtime. | `runs --repo-dir D --json` returns `[{runId, startedAt, stage, status, title}]`. | 2 | v0.1 (app scans until then) |
 | GAP-08 | Build turns are not in the event log; they are only in `build-turns.json` (backlog J7). There are no reviewer-verdict or continuity events. | `build_turn_started` and `build_turn_ended {phase, part?, slot_index, turn_index, archetype, provider, model, purpose?, state, failure_kind}`, plus `continuity_checked {phase, turn_index, verdict}` and `review_verdict {phase, status, summary}`. | 10.3, 10.6, 10.7 | v0.2 (polling until then) |
 | GAP-09 | Agent output is not streamed live; it is read at the end (backlog H1, J9). | Adapters stream and emit `turn_activity {turn, at, kind}` events, rate-limited. | 10.3 | v0.4 |
 | GAP-10 | No structured model catalogue. Kiro models and excluded flags appear only as doctor warning strings, and `src` has no credit-multiplier data. | `models --json` returns `[{provider, id, family, creditMultiplier?, flags[], source, testedAt}]`, including `KIRO_EXCLUDED_MODELS`. | 13.3 | v0.3 |
 | GAP-11 | No credit usage. Kiro credits are not recorded, and the token cap counts build turns only (backlog Z). | `token_breakdown` adds `credits` per provider and per scope when the provider reports them, or `null`. | 10.9 | v0.3 |
 | GAP-12 | No published config schema or validate command. | `config schema --json` returns the JSON Schema generated from the zod schema. `config validate [--file F] --json` returns `{ok, errors[{path, message}]}`, and error messages never include values. | 14.2 | v0.3 |
-| GAP-13 | No notifications. Phase 2 of the harnessify CLI spec specifies them. | none required for the app (the app notifies itself); keep the CLI's `notify` config key for terminal users | 12 | n/a |
-| GAP-14 | No provider notes (opt-in, caveat). `PROVIDER_NOTES` is only specified. | `providers --json` returns `[{id, optIn, caveat, webSearch}]`. | 13.5-13.7 | v0.3 |
+| GAP-13 | **In progress (built in a worktree, not merged).** Not in the installed build. On `feat/harnessify-cli` (`notify.ts`): `watch --notify`, a top-level `--notify` flag on a run, or the `notify` config key sends one best-effort desktop notification titled "OSA run completed/failed/cancelled", with the run id and verification values in the body. | none required for the app (the app notifies itself); keep the CLI's notifications for terminal users | 12 | n/a |
+| GAP-14 | **In progress (built in a worktree, not merged), without a JSON command.** Not in the installed build. On `feat/harnessify-cli`, `provider-notes.ts` holds `PROVIDER_NOTES` (`kiro-cli` opt-in with the Kiro terms note; a `copilot-cli` caveat), and `plan-summary.ts` prints the start-of-run seat summary with opt-in, caveat and Kiro lines. Neither is available as machine-readable output. | `providers --json` returns `[{id, optIn, caveat, webSearch}]`. | 13.5-13.7 | v0.3 |
 | GAP-15 | No structured list of global memory entries with ids for a single forget. | `memory list --global --json --limit N --after CURSOR`; `memory forget --id ID`. | 16 | v0.4 |
 | GAP-16 | No per-part events for the build swarm (SW5 steps 4 to 10 are not built). | `part_started`, `part_ended`, `parts_combined {phase, overlap, merged, conflict}`. | 15 | v0.4 |
 | GAP-17 | No machine-readable engine version or compatibility report. | `version --json` returns `{engine, node, schemas:{events, report, config, ledger, handoff}}`. | 1.4 | v0.1 |
 | GAP-18 | There is no decisions artifact. Decisions are spread across events, the spec and `resume-state.json`. | `runs/<id>/decisions.md` (or `.json`), written at the spec stage. | 6.3 | v0.4 |
 | GAP-19 | A prompt cannot be passed safely when it starts with `-`, is a single word, or is a reserved verb. The Windows command-line limit is about 32,000 characters. | `--prompt-file <path>` (UTF-8), plus `--` to end option parsing. | 8.2 | v0.2 |
+| GAP-20 | The worktree verbs look runs up only under `process.cwd()/.osa/runs` (`src/cli/main.ts` on `feat/harnessify-cli`) and take no `--repo-dir`. A run started with `--repo-dir` pointing elsewhere is invisible to them. Reported as being fixed. | `--repo-dir D` on `status`, `watch`, `resume` and `cancel`. Until then the app spawns the verbs with `cwd` set to the run's repo. | 4.1, 11.1, 11.5 | v0.2 |
+| GAP-21 | The worktree `resume` carries on only runs planned through `osa_plan` (it needs `plan-request.json` and reuses the MCP `osa_build` carry-on), and only after `build_started`. A run started from the terminal cannot be resumed. | `resume <id>` for any failed or cancelled run, whatever started it. | 11.5 | v0.2 |
 
 **Also noted.** The engine commits `runs/<id>/` into the user's repo (backlog item 7, J5, J6). The app must not assume these files stay in history, and should read them from the working tree.
 
