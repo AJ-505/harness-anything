@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Checks and docs reminder on stop",
+      "description": "When the agent stops, ask it to confirm what it checked and which power docs still need updating. Format caveat: the Stop trigger name and the agent action type come from search summaries of kiro.dev, not an opened official page. If the reminder makes the agent loop on your Kiro version, turn this hook off in the Agent Hooks panel.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "Before you finish, answer in at most five short lines. 1. If you changed files under src/ in this session, say which targeted test files you ran and whether npm run typecheck passed. Remind the user that npm run check (typecheck, full tests, boundary scan) must pass once before a PR. 2. If you changed an MCP tool name or input in src/mcp/server.ts, or a CLI flag, list which of POWER.md, skills/harness-anything/SKILL.md, dev.kiro/INSTRUCTIONS.md and dev.kiro/steering/ still need the same change (rule in .kiro/steering/harness-anything.md). 3. Check your new text and code for em dashes, code comments and self-attribution lines, and remove any. If none of this applies, reply with one line and stop. Do not start new work because of this reminder."
+      },
+      "enabled": true
+    }
+  ]
+}
