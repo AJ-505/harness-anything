@@ -10,7 +10,7 @@ Early. Read this table before assuming a feature exists.
 | Part | State |
 |---|---|
 | Base harness: plan, spec, build, independent review, memory, code index | **Working** (inherited from OSA, see below) |
-| Pre-mortem review agent | **Working**, off by default (`premortem.mode: "on"`), see [docs/osa/PREMORTEM.md](docs/osa/PREMORTEM.md) |
+| Pre-mortem review agent | **Working**, on by default (`premortem.mode: "off"` disables it), see [docs/osa/PREMORTEM.md](docs/osa/PREMORTEM.md) |
 | Formal-verification gates | Planned |
 | Adapt layer: Profile, Scout, Match, Assemble, Port, Prove | Planned |
 | Kiro power (Agent Plugins 1.0.0: MCP tools, skills, steering) | **Working**, see [Use as a Kiro power](#use-as-a-kiro-power) |

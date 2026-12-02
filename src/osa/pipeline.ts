@@ -49,7 +49,7 @@ import { briefOf, runResearchStage } from "../research/stage.ts";
 import { chooseLateralProvider, renderAlternatives, runLateralArchitectureAgent } from "../agents/lateral-architecture.ts";
 import { runImplicationAgent } from "../agents/implication.ts";
 import { applicationNotes, chooseApplicationProvider, runApplicationAgent, writeApplicationReport } from "../agents/application.ts";
-import { choosePremortemProvider, createPremortemStage } from "../premortem/stage.ts";
+import { choosePremortemProvider, createPremortemStage, resumedPremortemState } from "../premortem/stage.ts";
 import { readOpenFindings } from "../premortem/premortem.ts";
 import type { PremortemStage } from "../premortem/stage.ts";
 import type { ApplicationVerdict, Sandbox } from "../agents/application.ts";
@@ -933,7 +933,9 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
   }
   const buildResume = opts.resumeBuild === true ? await planBuildResume({ repoDir: opts.repoDir, runId, specPath: carried.spec.specPath, totalPhases: carried.spec.totalPhases }) : null;
   const resumed = buildResume?.kind === "drive" ? buildResume : null;
-  const premortemProvider = config.premortem.mode === "on" ? choosePremortemProvider(config.premortem, config.providers.pair, deps.canExecute ?? defaultCanExecute) : null;
+  const premortemChoice = config.premortem.mode === "on" ? choosePremortemProvider(config.premortem, config.providers.pair, deps.canExecute ?? defaultCanExecute) : null;
+  if (premortemChoice !== null && !premortemChoice.ok) warnings.push(premortemChoice.warning);
+  const premortemProvider = premortemChoice !== null && premortemChoice.ok ? premortemChoice.provider : null;
   const premortemStage: PremortemStage | null =
     premortemProvider === null
       ? null
@@ -950,7 +952,7 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
           events,
           ...(deps.sandboxFactory !== undefined ? { sandboxFactory: deps.sandboxFactory } : {}),
           ...(resumed !== null && resumed.lastFinishedPhase > 0
-            ? { earlier: await readOpenFindings(opts.repoDir, runId, resumed.lastFinishedPhase), fixPhasesUsed: Math.max(0, resumed.startingPhase - carried.spec.totalPhases) }
+            ? resumedPremortemState(await readOpenFindings(opts.repoDir, runId, resumed.lastFinishedPhase), Math.max(0, resumed.startingPhase - carried.spec.totalPhases))
             : {}),
         });
   if (buildResume === null) {

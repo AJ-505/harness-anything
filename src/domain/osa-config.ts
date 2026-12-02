@@ -186,7 +186,7 @@ const FormalConfig = z.strictObject({
 });
 
 const PremortemConfig = z.strictObject({
-  mode: z.enum(["off", "on"]).default("off"),
+  mode: z.enum(["off", "on"]).default("on"),
   maxHypotheses: z.number().int().min(1).max(30).default(8),
   fixPhases: z.number().int().min(0).max(4).default(2),
   timeoutMs: z.number().int().min(1000).max(7_200_000).default(1_800_000),

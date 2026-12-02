@@ -11,7 +11,7 @@ import type { TextCall, TextCallResult } from "../ports/text-provider.ts";
 import { isTextCapable } from "../ports/text-provider.ts";
 import { ADAPTER_REGISTRY } from "../adapters/registry.ts";
 import { runProcess } from "../util/exec.ts";
-import { withoutCredentials, withoutOsaSecrets } from "../util/safe-env.ts";
+import { filteredProcessEnv, withoutCredentials, withoutOsaSecrets } from "../util/safe-env.ts";
 import { findSecret } from "../memory/secrets.ts";
 import { labelFailure } from "./failure-kind.ts";
 import { isolateInvocation } from "./provider-isolation.ts";
@@ -31,14 +31,6 @@ export interface TextCallDeps {
   readonly events?: EventSink;
   /** Default per-provider model, used when a request does not carry its own `modelOverride`. */
   readonly modelOverrides?: Readonly<Partial<Record<ProviderId, string>>>;
-}
-
-function filteredProcessEnv(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined) env[k] = v;
-  }
-  return env;
 }
 
 /** Builds the production {@link TextCall}. Logs a `text_call` event per call when `deps.events` is given. */

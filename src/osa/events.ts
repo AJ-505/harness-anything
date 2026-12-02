@@ -29,6 +29,7 @@ export const OSA_EVENT_NAMES = [
   "premortem_check",
   "premortem_sandbox_leftover",
   "premortem_fix_phase",
+  "premortem_repo_changed",
   "index_updated",
   "memory_written",
   "global_memory_written",
