@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { StageError } from "../domain/errors.ts";
 import type { ProviderId, RunConfig } from "../domain/run.ts";
@@ -56,6 +56,13 @@ async function repoWithBuildComplete(): Promise<string> {
   git(dir, "add", "--", "BUILD_COMPLETE.md");
   git(dir, "commit", "-q", "-m", "build complete");
   return dir;
+}
+
+/** A commit-msg hook that rejects the pre-mortem's fix-phase commit. Executable: POSIX git silently skips a hook that is not. */
+async function rejectFixPhaseCommits(dir: string): Promise<void> {
+  const hook = `${dir}/.git/hooks/commit-msg`;
+  await writeFile(hook, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
+  await chmod(hook, 0o755);
 }
 
 function fakeTextCall(text: string): { call: TextCall; calls: ProviderId[] } {
@@ -193,7 +200,7 @@ test("a report that cannot be written is a warning: afterPhase resolves and the 
 
 test("the final phase: when the fix stage cannot be committed, BUILD_COMPLETE.md is kept, no fix stage is scheduled, and a warning says so", async () => {
   const repoDir = await repoWithBuildComplete();
-  await writeFile(`${repoDir}/.git/hooks/commit-msg`, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
+  await rejectFixPhaseCommits(repoDir);
   const { stage } = stageFor(repoDir, premortem());
   const result = await stage.afterPhase(phaseCtx(1, true), ok);
   assert.equal(result.outcome, undefined);
@@ -210,7 +217,7 @@ test("the final phase: when the fix stage cannot be committed and a fix spec alr
   await writeFile(`${repoDir}/${PHASE_2_SPEC}`, "original spec\n", "utf8");
   git(repoDir, "add", "--", PHASE_2_SPEC);
   git(repoDir, "commit", "-q", "-m", "existing spec");
-  await writeFile(`${repoDir}/.git/hooks/commit-msg`, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
+  await rejectFixPhaseCommits(repoDir);
   const { stage } = stageFor(repoDir, premortem());
   const result = await stage.afterPhase(phaseCtx(1, true), ok);
   assert.equal(result.outcome, undefined);
