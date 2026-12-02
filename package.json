@@ -3,7 +3,8 @@
   "version": "0.5.0",
   "description": "A plug-and-play AI coding harness that adapts to how you work",
   "type": "module",
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "private": true,
   "homepage": "https://github.com/AJ-505/harness-anything#readme",
   "repository": {
     "type": "git",
@@ -24,14 +25,11 @@
     "code-generation",
     "one-shot"
   ],
-  "publishConfig": {
-    "access": "public"
-  },
   "bin": {
     "osa": "dist/cli/main.js"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   },
   "files": [
     "dist",
@@ -42,8 +40,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "check": "npm run typecheck && npm run test && node src/cli/main.ts doctor --boundary",
-    "build": "tsc -p tsconfig.build.json && node scripts/stamp-build.mjs",
-    "prepublishOnly": "npm run build"
+    "build": "tsc -p tsconfig.build.json && node scripts/stamp-build.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.30.0",
