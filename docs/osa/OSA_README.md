@@ -249,5 +249,5 @@ was done per workstream, what was deferred and why, open risks).
 
 ## Requirements and scripts
 
-- Node.js `>=22.0.0` (the tests run the TypeScript directly and need 22.18 or newer); git; at least one of Claude Code / Codex CLI / Antigravity CLI / OpenCode / GitHub Copilot CLI installed and signed in (two from different model families make the review more independent).
+- Node.js `>=22.18.0` (the tests run the TypeScript directly and need 22.18 or newer); git; at least one of Claude Code / Codex CLI / Antigravity CLI / OpenCode / GitHub Copilot CLI installed and signed in (two from different model families make the review more independent).
 - `npm run typecheck`, `npm test`, `npm run check` (typecheck + test + boundary scan).
