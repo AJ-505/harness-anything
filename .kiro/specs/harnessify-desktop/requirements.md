@@ -23,7 +23,7 @@ This document specifies a desktop app that sits on that CLI, as the Claude Code 
 **How status is marked.** Engine behaviour is marked as follows:
 
 - **[engine: exists @ feat/retry-roles-redteam 7595219]**, shortened to **[engine: exists]**: the behaviour is in the installed engine code today.
-- **[in progress: worktree]**: the code is built on branch `feat/harnessify-cli` (`d4f5713`) but not merged into the installed engine. This applies to the `harnessify` bin and its `watch`, `status`, `resume` and `cancel` verbs, desktop notifications, the start-of-run seat summary and the provider notes (Kiro note), specified in `docs/desktop-app/inputs/harnessify-cli-spec.md`. Source: `src/cli/harnessify/` on that branch.
+- **[in progress: worktree]**: the code is built on branch `feat/harnessify-cli` (`d4f5713`) but not merged into the installed engine. This applies to the `harnessify` bin and its `watch`, `status`, `resume` and `cancel` verbs, desktop notifications, the start-of-run seat summary and the provider notes (Kiro note), specified in `docs/desktop-app/inputs/harnessify-cli-spec.md`. Source: `src/cli/harnessify/` on that branch. Update 2026-12-03: this code is now carried into Harnessify (OSA merge `f41b70f`, branch `carry/osa-into-harnessify`), so these items exist in the engine; the markers are kept so the requirement history stays readable.
 - **[engine: GAP-nn]**: planned; the CLI must add it. See `design.md` § Engine gaps.
 
 A requirement that depends on a gap is still a requirement for the app. Its task in `tasks.md` is blocked until that gap is closed.

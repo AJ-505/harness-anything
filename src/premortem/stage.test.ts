@@ -61,6 +61,8 @@ async function repoWithBuildComplete(): Promise<string> {
 /** A commit-msg hook that rejects the pre-mortem's fix-phase commit. Executable: POSIX git silently skips a hook that is not. */
 async function rejectFixPhaseCommits(dir: string): Promise<void> {
   const hook = `${dir}/.git/hooks/commit-msg`;
+  // The shared repo template (repo-template.test.ts) copies a repository without the sample hooks folder.
+  await mkdir(`${dir}/.git/hooks`, { recursive: true });
   await writeFile(hook, "#!/bin/sh\ngrep -q 'fix phase' \"$1\" && exit 1\nexit 0\n", "utf8");
   await chmod(hook, 0o755);
 }
@@ -208,7 +210,7 @@ test("the final phase: when the fix stage cannot be committed, BUILD_COMPLETE.md
   await assert.rejects(stat(`${repoDir}/specs/PHASE_2_SPEC.md`));
   assert.ok(stage.warnings().some((w) => /could not/.test(w)));
   assert.equal(git(repoDir, "diff", "--cached", "--name-only"), "", "nothing is left staged");
-  assert.equal(git(repoDir, "status", "--porcelain"), "", "the working tree is clean");
+  assert.equal(git(repoDir, "status", "--porcelain", "--", ".", ":(exclude).osa"), "", "the working tree is clean (apart from .osa/, where OSA journals its own commits)");
 });
 
 test("the final phase: when the fix stage cannot be committed and a fix spec already existed, that spec is put back as it was", async () => {
@@ -223,7 +225,7 @@ test("the final phase: when the fix stage cannot be committed and a fix spec alr
   assert.equal(result.outcome, undefined);
   assert.equal(await readFile(`${repoDir}/${PHASE_2_SPEC}`, "utf8"), "original spec\n");
   assert.equal(git(repoDir, "diff", "--cached", "--name-only"), "", "nothing is left staged");
-  assert.equal(git(repoDir, "status", "--porcelain"), "", "the working tree is clean");
+  assert.equal(git(repoDir, "status", "--porcelain", "--", ".", ":(exclude).osa"), "", "the working tree is clean (apart from .osa/, where OSA journals its own commits)");
 });
 
 async function repoWithDeclaredDependencies(): Promise<string> {

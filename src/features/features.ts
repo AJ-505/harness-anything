@@ -5,7 +5,7 @@
 //   trim.enabled            false (default) | true        the trim-1 context trimmer (docs/osa/TRIM1_NOTES.md)
 //   intake.quoteStatedRules false (default) | true        quote the person's stated rules into the acceptance criteria
 //
-// A switch can be set in `osa.config.json`, overridden for one command by a CLI flag, or left at its default. Precedence: flag > config > default.
+// A switch can be set in `osa.config.json` (or the user-level `~/.osa/config.json`, which it outranks), overridden for one command by a CLI flag, or left at its default. Precedence: flag > config > default.
 // `osa features` lists every switch with its state and where it was set. Token instrumentation is NOT a feature: it is always on.
 
 import { UsageError } from "../domain/errors.ts";
@@ -14,7 +14,7 @@ import type { OsaConfig } from "../domain/osa-config.ts";
 export type FeatureId = "index.engine" | "trim.enabled" | "intake.quoteStatedRules" | "formal.mode";
 
 /** Where the effective value of a switch came from. */
-export type FeatureSource = "flag" | "config" | "default";
+export type FeatureSource = "flag" | "config" | "user-config" | "default";
 
 /** Per-command overrides (`--index-engine`, `--trim` / `--no-trim`, `--quote-stated-rules` / `--no-quote-stated-rules`). Absent = not given. */
 export interface FeatureFlags {
@@ -30,6 +30,8 @@ export interface ExplicitFeatureKeys {
   readonly trim: boolean;
   readonly quoteStatedRules: boolean;
   readonly formal: boolean;
+  /** Of the switches set explicitly, those only the user-level file (`~/.osa/config.json`) sets, not `osa.config.json`. Absent when there is no user file. */
+  readonly fromUser?: { readonly indexEngine: boolean; readonly trim: boolean; readonly quoteStatedRules: boolean; readonly formal?: boolean };
 }
 
 export const NO_EXPLICIT_KEYS: ExplicitFeatureKeys = { indexEngine: false, trim: false, quoteStatedRules: false, formal: false };
@@ -62,7 +64,7 @@ export function applyFeatureFlags(config: OsaConfig, flags: FeatureFlags): OsaCo
 
 /** The state of every switch of the EFFECTIVE `config` (flags already applied), with where each was set. Pure. */
 export function describeFeatures(config: OsaConfig, explicit: ExplicitFeatureKeys = NO_EXPLICIT_KEYS, flags: FeatureFlags = {}): FeatureState[] {
-  const src = (flag: boolean, inFile: boolean): FeatureSource => (flag ? "flag" : inFile ? "config" : "default");
+  const src = (flag: boolean, inFile: boolean, user: boolean | undefined): FeatureSource => (flag ? "flag" : inFile ? (user === true ? "user-config" : "config") : "default");
   const engine = config.index.engine;
   const optIn = engine !== "lexical";
   return [
@@ -71,7 +73,7 @@ export function describeFeatures(config: OsaConfig, explicit: ExplicitFeatureKey
       name: "code index engine",
       value: engine,
       enabled: optIn,
-      source: src(flags.indexEngine !== undefined, explicit.indexEngine),
+      source: src(flags.indexEngine !== undefined, explicit.indexEngine, explicit.fromUser?.indexEngine),
       setting: 'index.engine: "lexical" | "cbm" | "hybrid"',
       flags: "--index-engine lexical|cbm|hybrid",
       note:
@@ -86,7 +88,7 @@ export function describeFeatures(config: OsaConfig, explicit: ExplicitFeatureKey
       name: "context trimmer (trim-1)",
       value: config.trim.enabled ? "on" : "off",
       enabled: config.trim.enabled,
-      source: src(flags.trim !== undefined, explicit.trim),
+      source: src(flags.trim !== undefined, explicit.trim, explicit.fromUser?.trim),
       setting: "trim.enabled: true | false",
       flags: "--trim | --no-trim",
       note: config.trim.enabled
@@ -98,7 +100,7 @@ export function describeFeatures(config: OsaConfig, explicit: ExplicitFeatureKey
       name: "quote the stated rules into the acceptance criteria",
       value: config.intake.quoteStatedRules ? "on" : "off",
       enabled: config.intake.quoteStatedRules,
-      source: src(flags.quoteStatedRules !== undefined, explicit.quoteStatedRules),
+      source: src(flags.quoteStatedRules !== undefined, explicit.quoteStatedRules, explicit.fromUser?.quoteStatedRules),
       setting: "intake.quoteStatedRules: true | false",
       flags: "--quote-stated-rules | --no-quote-stated-rules",
       note: config.intake.quoteStatedRules
@@ -110,7 +112,7 @@ export function describeFeatures(config: OsaConfig, explicit: ExplicitFeatureKey
       name: "formal design check (tla-ts)",
       value: config.formal.mode,
       enabled: config.formal.mode !== "off",
-      source: src(flags.formal !== undefined, explicit.formal),
+      source: src(flags.formal !== undefined, explicit.formal, explicit.fromUser?.formal),
       setting: 'formal.mode: "off" | "auto" | "required"',
       flags: "--formal | --formal-required | --no-formal",
       note:
@@ -155,6 +157,7 @@ export function renderFeatures(states: readonly FeatureState[]): string {
   for (const f of states) {
     lines.push(`${f.name}`, `  state:   ${f.enabled ? "ENABLED" : "disabled"} (${f.value}), set by ${f.source}`, `  switch:  ${f.setting}   flags: ${f.flags}`, `  ${f.note}`, "");
   }
-  lines.push("Precedence: flag > osa.config.json > default. Token instrumentation is always on.");
+  const user = states.some((f) => f.source === "user-config");
+  lines.push(`Precedence: flag > osa.config.json > ${user ? "user config (~/.osa/config.json) > " : ""}default. Token instrumentation is always on.`);
   return `${lines.join("\n")}\n`;
 }

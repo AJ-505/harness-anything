@@ -18,6 +18,13 @@ test("power docs teach the real osa_plan -> osa_spec -> osa_build flow", async (
   }
 });
 
+test("power docs show the spec's own risky assumptions at the approval gate (osa_status spec_risky_assumptions)", async () => {
+  for (const file of ["POWER.md", "skills/harness-anything/SKILL.md", "dev.kiro/INSTRUCTIONS.md", "dev.kiro/steering/harness-anything.md"]) {
+    assert.ok((await read(file)).includes("spec_risky_assumptions"), `${file} must tell the agent to show the spec's risky assumptions`);
+  }
+  assert.ok((await read("src/mcp/tools/osa.ts")).includes("spec_risky_assumptions"), "the MCP status output carries the field the docs name");
+});
+
 test("mcp.json starts the dependency-bootstrapping launcher", async () => {
   const config = JSON.parse(await read("mcp.json")) as { mcpServers: Record<string, { type: string; command: string; args: string[] }> };
   const server = config.mcpServers["harness-anything"];

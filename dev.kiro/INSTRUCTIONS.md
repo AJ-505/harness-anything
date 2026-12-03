@@ -14,4 +14,4 @@ Harness Anything is a coding harness that runs a reviewed one-shot pipeline insi
 
 Call `doctor` with `repo_dir` set to the repository root. Proceed when it returns `ok: true`; `build.status: "missing"` and an `indeterminate` provider state are expected and are not failures.
 
-Then follow `skills/harness-anything/SKILL.md`: `osa_plan` returns `plan_sha256`, show the plan and get an explicit yes, run `osa_spec` with that hash, wait for `awaiting_confirmation` at the spec stage, show the TL;DR and get an explicit yes, then run `osa_build` with the `spec_sha256`. Never skip the spec step. Never claim success without `osa_status`.
+Then follow `skills/harness-anything/SKILL.md`: `osa_plan` returns `plan_sha256`, show the plan and get an explicit yes, run `osa_spec` with that hash, wait for `awaiting_confirmation` at the spec stage, show the TL;DR and every risky assumption (the plan's and the spec's own, `spec_risky_assumptions`) and get an explicit yes, then run `osa_build` with the `spec_sha256`. Never skip the spec step. Never claim success without `osa_status`.

@@ -6,12 +6,17 @@
 import type { RawInvocationResult, TurnOutcome, TurnRequest } from "../domain/run.ts";
 import type { HandoffRecord } from "../domain/relay.ts";
 import { readHandoffRecord, writeHandoffRecord } from "../domain/relay.ts";
-import { IsolationLeakError, MissingHandoffError, RelaySchemaError } from "../domain/errors.ts";
+import { InternalError, IsolationLeakError, MissingHandoffError, RelaySchemaError } from "../domain/errors.ts";
 import type { ProviderAdapter } from "../ports/provider-adapter.ts";
 import { runProcess } from "../util/exec.ts";
+import type { ActivityProbe } from "../util/exec.ts";
+import type { ActivityProbeInput } from "./activity.ts";
+import { defaultActivityProbes } from "./activity.ts";
 import { OSA_DIR_NAME, chatLogPath, handoffPath } from "../util/paths.ts";
 import { assertNeutralCommits } from "../verify/commits.ts";
-import { stageAllAndCommit, workingTreeChanges } from "../verify/git.ts";
+import { commitEmpty, isAncestor, revParse, stageAllAndCommit, workingTreeChanges } from "../verify/git.ts";
+import { StatusUnreadableError, commitExactPaths, pathsChangedByTurn, snapshotWorkingTree } from "../verify/turn-capture.ts";
+import type { WorkingTreeSnapshot } from "../verify/turn-capture.ts";
 import { withoutOsaSecrets } from "../util/safe-env.ts";
 import { labelFailure } from "./failure-kind.ts";
 import { isolateInvocation } from "./provider-isolation.ts";
@@ -19,11 +24,18 @@ import { assertLooprArtifactsReferenced, assertNextPhaseSpecProduced } from "./a
 import { appendChatLogEntry, buildPromptEntry, buildResponseEntry, credentialWarningFor } from "./chat-log.ts";
 import { acceptCommitOnlyBlock, captureGroundTruthBefore, reconcileHandoffRecord } from "./record.ts";
 
+/** Reads the dirty paths of a working tree; `previous` is the snapshot from before the turn (see {@link snapshotWorkingTree}). */
+type SnapshotFn = (repoDir: string, previous?: WorkingTreeSnapshot) => Promise<WorkingTreeSnapshot>;
+
 /** Dependencies {@link runTurn} needs beyond the pure `TurnRequest`. */
 export interface RunTurnDeps {
   readonly adapter: ProviderAdapter;
   /** Defaults to {@link runProcess}; injectable so tests never spawn a real provider CLI. */
   readonly runProcessFn?: typeof runProcess;
+  /** The activity probes of a monitored turn. Defaults to {@link defaultActivityProbes}; injectable for tests. */
+  readonly activityProbesFn?: (input: ActivityProbeInput) => readonly ActivityProbe[];
+  /** Reads the dirty paths of the working tree before and after the turn. Defaults to {@link snapshotWorkingTree}; injectable so a test can make the status unreadable. */
+  readonly snapshotFn?: SnapshotFn;
 }
 
 /** The result of {@link runTurn}. */
@@ -106,6 +118,23 @@ export function buildFallbackCommitMessage(req: TurnRequest): string {
   ].join("\n");
 }
 
+/** The neutral message of the empty "audit pass" commit (see {@link runTurn}). Carries the turn's identifying metadata, no attribution. */
+export function buildAuditMarkerCommitMessage(req: TurnRequest): string {
+  return [
+    "chore: executor turn audited the phase and found nothing left to change",
+    "",
+    "The dispatched agent re-checked the work already committed for this phase, found it complete, and had",
+    "no change to make. OSA recorded this empty commit so the turn leaves an explicit trace.",
+    "",
+    `run-id: ${req.runId}`,
+    `phase: ${String(req.phase)}`,
+    `turn-index: ${String(req.turnIndex)}`,
+    `provider: ${req.provider}`,
+    `archetype: ${req.archetype}`,
+    "",
+  ].join("\n");
+}
+
 /**
  * [DET, DECISION] Commits whatever the turn left uncommitted, and returns the new commit's OID, or
  * `null` when the working tree was genuinely clean and nothing was committed.
@@ -130,12 +159,35 @@ export function buildFallbackCommitMessage(req: TurnRequest): string {
  * causes are operator-environment defects (no `user.email`, a rejecting pre-commit hook), and
  * silently continuing would leave the turn to fail R3 later with a misleading diagnosis.
  */
-async function captureTurnLeftovers(req: TurnRequest): Promise<string | null> {
-  const changes = await workingTreeChanges(req.repoDir, LEFTOVER_SCAN_EXCLUDES);
-  if (!changes.hasAny) {
-    return null;
+async function captureTurnLeftovers(req: TurnRequest, before: WorkingTreeSnapshot | null, snapshotFn: SnapshotFn, warnings: string[]): Promise<string | null> {
+  // Only what the turn itself changed is captured (`../verify/turn-capture.ts`): a file that was already untracked or dirty before the turn and that
+  // the turn did not touch -- OSA's own `osa.config.json`, `.vscode/`, `.idea/`, a stray file -- stays where it is, uncommitted and undeleted.
+  // Never capture less than the turn did, and never fail the turn for this: when the paths cannot be told, take everything, as before, and say so.
+  const takeEverything = async (why: string): Promise<string | null> => {
+    warnings.push(`OSA could not tell which files this turn changed (${why}), so it committed everything the turn left uncommitted, as it did before it kept track.`);
+    const changes = await workingTreeChanges(req.repoDir, LEFTOVER_SCAN_EXCLUDES);
+    if (!changes.hasAny) {
+      return null;
+    }
+    return stageAllAndCommit(req.repoDir, buildFallbackCommitMessage(req), LEFTOVER_SCAN_EXCLUDES);
+  };
+  if (before === null) {
+    return takeEverything("the state before the turn could not be read");
   }
-  return stageAllAndCommit(req.repoDir, buildFallbackCommitMessage(req), LEFTOVER_SCAN_EXCLUDES);
+  let after: WorkingTreeSnapshot;
+  try {
+    after = await snapshotFn(req.repoDir, before);
+  } catch (err) {
+    return takeEverything(`the state after the turn could not be read (${err instanceof Error ? err.message : String(err)})`);
+  }
+  try {
+    return await commitExactPaths(req.repoDir, buildFallbackCommitMessage(req), pathsChangedByTurn(before, after, req.carriesWork === true));
+  } catch (err) {
+    if (err instanceof StatusUnreadableError) {
+      return takeEverything(`the staged paths could not be read (${err.message})`);
+    }
+    throw err;
+  }
 }
 
 /**
@@ -203,7 +255,18 @@ export async function runTurn(req: TurnRequest, deps: RunTurnDeps): Promise<RunT
   const chatLogWarnings: string[] = [];
   const logPath = chatLogPath(req.repoDir, req.chatLogId);
 
-  const ground = await captureGroundTruthBefore(req.repoDir);
+  const captured = await captureGroundTruthBefore(req.repoDir);
+  // What was already dirty or untracked when the turn started, so the capture commit can leave it alone. Unreadable: the capture falls back to taking everything.
+  const snapshotFn = deps.snapshotFn ?? snapshotWorkingTree;
+  const before = await snapshotFn(req.repoDir).catch(() => null);
+  // A resumed turn is reconciled from where it first started, so the commits a cut-off attempt made are part of its record (see `TurnRequest.reconcileFrom`).
+  if (req.reconcileFrom !== undefined && req.reconcileFrom !== captured.headBefore && !(await isAncestor(req.repoDir, req.reconcileFrom, captured.headBefore))) {
+    throw new InternalError(`The turn is to be reconciled from ${req.reconcileFrom}, which is not in the history of HEAD (${captured.headBefore}). Nothing was run.`, {
+      reconcileFrom: req.reconcileFrom,
+      head: captured.headBefore,
+    });
+  }
+  const ground = { branch: captured.branch, headBefore: req.reconcileFrom ?? captured.headBefore };
   const invocation = await isolateInvocation(deps.adapter.id, deps.adapter.buildInvocation(req));
   const env = { ...withoutOsaSecrets(filteredProcessEnv()), ...invocation.env };
   const spawn = deps.runProcessFn ?? runProcess;
@@ -220,6 +283,23 @@ export async function runTurn(req: TurnRequest, deps: RunTurnDeps): Promise<RunT
     env,
     stdin: invocation.stdin,
     timeoutMs: req.timeoutMs,
+    // A build turn is stopped on a stall or at the hard ceiling (`timeoutMs`), not at a fixed time. A stopped turn returns early below
+    // like any failed one, so the files and commits it made are left as they are.
+    ...(req.monitor !== undefined
+      ? {
+          activity: {
+            stallMs: req.monitor.stallMs,
+            pollMs: req.monitor.pollMs,
+            probes: (deps.activityProbesFn ?? defaultActivityProbes)({
+              provider: deps.adapter.id,
+              repoDir: req.repoDir,
+              cwd: invocation.cwd,
+              env,
+              ...(req.session !== undefined ? { sessionId: req.session.id } : {}),
+            }),
+          },
+        }
+      : {}),
   });
 
   const interpreted = deps.adapter.interpretResult(raw);
@@ -235,7 +315,7 @@ export async function runTurn(req: TurnRequest, deps: RunTurnDeps): Promise<RunT
     return { outcome, record: null, chatLogWarnings };
   }
 
-  const leftovers = await captureTurnLeftovers(req);
+  const leftovers = await captureTurnLeftovers(req, before, snapshotFn, chatLogWarnings);
 
   const path = handoffPath(req.repoDir, req.runId, req.phase, req.turnIndex, req.archetype, req.provider);
 
@@ -257,6 +337,21 @@ export async function runTurn(req: TurnRequest, deps: RunTurnDeps): Promise<RunT
       return { outcome: { ok: false, record: null, failure }, record: null, chatLogWarnings };
     }
     throw err;
+  }
+
+  // An AUDIT turn: a LATER executor turn of a phase (turnIndex >= 1) that re-checked work the earlier turn already committed, found nothing to
+  // change, and honestly reports "completed". R3 ("completed implies a commit") exists to catch a turn that claims it finished while doing
+  // nothing, but the FIRST executor turn of a phase (turnIndex 0) is still held to it in full, so a phase can never be "completed" without any
+  // work at all. For a later turn, OSA records an explicit empty commit so the audit leaves a trace and R3 is satisfied honestly. A turn that
+  // reports anything but "completed", that changed files, that made its own commit, or that is a reviewer turn is untouched.
+  // `ground.headBefore` is where the turn first started, so a resumed turn whose cut-off attempt already committed has commits (R3 holds) and gets no marker.
+  let auditMarked = false;
+  if (draft.status === "completed" && leftovers === null && req.archetype === "executor" && req.turnIndex >= 1 && (await revParse(req.repoDir, "HEAD")) === ground.headBefore) {
+    await commitEmpty(req.repoDir, buildAuditMarkerCommitMessage(req));
+    auditMarked = true;
+  }
+  if (auditMarked) {
+    draft = { ...draft, work_done: `${draft.work_done} (OSA note: this turn found nothing left to change; OSA recorded an empty audit-pass commit for it.)` };
   }
 
   let reconciled: HandoffRecord;

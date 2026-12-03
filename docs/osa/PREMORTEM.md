@@ -2,6 +2,18 @@
 
 To turn it off, set `"premortem": { "mode": "off" }` in `osa.config.json`.
 
+## Beside the red-team, the suite gate and the role table (carried from OSA)
+
+- The red-team agent (`agents.redTeam`, off by default) attacks the *spec* before approval and adds criteria. The
+  pre-mortem attacks the *built code* after each phase and proves its findings with commands. They do not replace
+  each other; both can be on.
+- The per-phase test-suite gate runs inside each phase, before the phase is accepted. The pre-mortem runs after an
+  accepted phase. A pre-mortem fix phase is a phase like any other: the gate checks it, and if its tests do not pass
+  the build stops with exit code 26 (`TESTS_NOT_PASSED`) and no further fix phase is added. A final phase whose
+  tests do not pass gets no fix phase.
+- `roles.premortem` (`{ "provider": ..., "model": ... }`) pins who runs it, the same as `premortem.provider` and
+  `premortem.model`; it does not switch the pre-mortem on or off. The role table at the start of a run shows the seat.
+
 ## What it does
 
 After each build phase that finishes, one agent imagines that the built system has failed and writes up to

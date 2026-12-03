@@ -17,8 +17,8 @@ The `harness-anything` MCP server provides a full coding harness. Work in a git 
 1. `osa_plan` with `repo_dir` and the person's `prompt` in their own words. Add `files` for context and `answers` for follow-up questions. NOTHING is locked. It returns `plan_sha256`.
 2. Show the person the returned plan: TL;DR, acceptance criteria, risky assumptions first, then defaulted and safe assumptions. Ask explicitly. Never answer intake questions for the person. Answer recommended questions by calling `osa_plan` again with `answers`.
 3. Only on explicit approval, call `osa_spec` with `repo_dir`, `run_id`, the returned `plan_sha256`, and `decision: "go"`. This starts research and spec in the background.
-4. Poll `osa_status` until it reports `state: "awaiting_confirmation"` at `stage: "spec"`. Show the TL;DR and the risky and defaulted assumptions, then ask explicitly.
-5. Only on explicit approval, call `osa_build` with `repo_dir`, `run_id`, the `spec_sha256` from `osa_status`, and `decision: "lock"`. If risky assumptions are present, set `accept_risky_assumptions: true` only after the person read and accepted each one. Optional: `accepted_assumptions`, `assumption_corrections`, `stop_after_phase`.
+4. Poll `osa_status` until it reports `state: "awaiting_confirmation"` at `stage: "spec"`. Show the TL;DR and the risky and defaulted assumptions, then ask explicitly. `risky_assumptions` includes the spec's own risky assumptions after the plan's (also in `spec_risky_assumptions`, labelled "from the spec"): show every one.
+5. Only on explicit approval, call `osa_build` with `repo_dir`, `run_id`, the `spec_sha256` from `osa_status`, and `decision: "lock"`. If risky assumptions are present (the plan's or the spec's), set `accept_risky_assumptions: true` only after the person read and accepted each one. Optional: `accepted_assumptions`, `assumption_corrections`, `stop_after_phase`.
 6. Poll `osa_status`. Success is only what `osa_status` reports. `osa_cancel` cancels.
 7. Independent review happens inside the pipeline; do not skip it. Read `evidence` for what was checked.
 

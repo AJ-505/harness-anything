@@ -49,14 +49,26 @@ function handoffRecordFieldSpecLines(role: "executor" | "reviewer"): readonly st
       "commits (array of full git object ids).",
     "- spec_ref: an object with path (repo-relative POSIX path) and sha256 (64 lowercase hex " +
       "characters).",
-    "- artifacts_read, artifacts_written: arrays (possibly empty) of objects with the same " +
-      "path/sha256 shape as spec_ref.",
+    "- artifacts_read, artifacts_written: arrays of objects with the same path/sha256 shape as " +
+      "spec_ref. artifacts_written may be empty, but artifacts_read must NOT be: it must list one " +
+      "entry for each file you were told to read above (the phase spec, the baby PRD and the " +
+      "context file). spec_ref names the phase spec but does not count as having read it, so the " +
+      "phase spec's path belongs in artifacts_read as well.",
     '- status: exactly one of "completed", "blocked", "halted".',
     "- work_done: a single non-empty string.",
     "- next_steps, open_questions: arrays of strings, each array possibly empty.",
     "- halt: null, or an object with code (an UPPER_SNAKE_CASE identifier string) and message (a " +
       'non-empty string). It must be non-null exactly when status is "halted", and null otherwise.',
   ];
+}
+
+/**
+ * True when a phase spec splits the work into a `## Part A` and a `## Part B` section (the same headings `assertTwoParts()` in
+ * `src/osa/spec.ts` requires of a generated spec). A spec with only one of them, or none, is treated as unsplit: each builder's
+ * assigned work is then the whole phase. Pure.
+ */
+export function specHasPartSplit(specText: string): boolean {
+  return /^#{1,4}\s*Part A\b/im.test(specText) && /^#{1,4}\s*Part B\b/im.test(specText);
 }
 
 /** A very large diff would make an invocation's `stdin` payload unboundedly large; capped here. */
@@ -101,6 +113,21 @@ export function sanitizeProjectRolePrompt(raw: string): string {
   ].join("\n");
 }
 
+/**
+ * Which of the phase's two builder turns a prompt is for, and whether its spec splits the work into a Part A and a Part B. The first
+ * builder owns Part A and the second Part B; with no split, each is assigned the whole phase. It is the turn's slot in the plan
+ * (`planTurnSequence`), never its provider: role pins can put both builder turns on one seat.
+ */
+export interface BuilderAssignment {
+  readonly position: "first" | "second";
+  readonly partSplit: boolean;
+  /**
+   * The unfinished items a first builder that ended "blocked" handed on, for the second builder to finish as part of its own assignment. Absent
+   * when the first builder finished its part.
+   */
+  readonly carriedOver?: string;
+}
+
 /** Parameters for {@link buildProtocolInstructions}. */
 export interface ProtocolInstructionParams {
   readonly handoffAbsPath: string;
@@ -110,6 +137,133 @@ export interface ProtocolInstructionParams {
   readonly babyPrdRepoRelPath: string;
   /** Repo-relative path to loopr's `context.md` for this build (PHASE_4_SPEC.md §6.2, new). */
   readonly contextRepoRelPath: string;
+  /**
+   * An executor turn's place in the phase. Omitted = the wording says "your own part of the spec" without naming one. Never read for a
+   * reviewer, which judges the whole phase.
+   */
+  readonly builder?: BuilderAssignment;
+  /** Where this turn may write its optional self-report of test runs (`src/osa/measurements.ts`); the paragraph is omitted when absent. */
+  readonly testReportAbsPath?: string;
+}
+
+/** The paragraph that tells a builder which turn it is and which part of the spec is its own, plus any items a blocked first builder handed on. */
+function builderAssignmentParagraph(b: BuilderAssignment): string {
+  const handedOn = carriedOverParagraph(b);
+  return handedOn === null ? ownPartParagraph(b) : `${ownPartParagraph(b)} ${handedOn}`;
+}
+
+/** The paragraph that tells a builder which turn it is and which part of the spec is its own. */
+function ownPartParagraph(b: BuilderAssignment): string {
+  const turn = b.position === "first" ? "the FIRST of the two builder turns, and the review follows both" : "the SECOND of the two builder turns, after the first builder and before the review";
+  const carry = b.position === "second" ? " Part A was the first builder's: your job is to continue its real work, not to restart it." : "";
+  if (!b.partSplit) {
+    return (
+      `Your place in this phase: you are ${turn}. This spec has no Part A / Part B split, so your assigned work is the whole phase: ` +
+      "every item, deliverable and test the spec lists." +
+      (b.position === "first" ? " The second builder follows you." : " The first builder has already worked on it: your job is to continue its real work, not to restart it, and to finish what is still undone.")
+    );
+  }
+  const own = b.position === "first" ? "Part A" : "Part B";
+  const heading = b.position === "first" ? "## Part A (first agent)" : "## Part B (second agent)";
+  const other = b.position === "first" ? " Part B is the second builder's part and is done after you; leave it to them." : "";
+  return (
+    `Your place in this phase: you are ${turn}. Your own part of the spec is ${own} (the "${heading}" section): every item, deliverable and ` +
+    `test the spec lists under ${own}, including any carried-over fix listed there.${other}${carry}`
+  );
+}
+
+const CARRIED_OVER_CAP = 1000;
+
+/**
+ * Makes a builder's carried-over items safe for one prompt line: markup-like tags and control characters are removed, the text is collapsed to a
+ * single line, and it is capped at {@link CARRIED_OVER_CAP} characters (the cut ends with "...").
+ */
+export function sanitizeCarriedOver(raw: string): string {
+  const flat = raw
+    .replace(/<\/?[A-Za-z][^<>]*>/g, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return flat.length > CARRIED_OVER_CAP ? `${flat.slice(0, CARRIED_OVER_CAP - 3)}...` : flat;
+}
+
+/** The sentence that hands a blocked first builder's unfinished items to the second builder, or null when nothing was handed on. */
+function carriedOverParagraph(b: BuilderAssignment | undefined): string | null {
+  if (b === undefined || b.position !== "second" || b.carriedOver === undefined) return null;
+  const items = sanitizeCarriedOver(b.carriedOver);
+  const lead = b.partSplit
+    ? `The first builder ended "blocked" before its Part A was finished, so the first builder's unfinished items are Part A work, which is yours to finish`
+    : `The first builder ended "blocked" before its work was finished, so the first builder's unfinished items are yours to finish`;
+  return (
+    `${lead}: you must finish them before you can report status: "completed". Unfinished items: ${items} ` +
+    'Report status: "blocked" only for an item of yours that you actually tried and could not do.'
+  );
+}
+
+/** What "completed" means to a builder, the check it makes before it writes its record, and when it may report "blocked" or "halted". */
+function builderCompletionParagraph(b: BuilderAssignment | undefined): string {
+  let completed: string;
+  if (b === undefined) {
+    completed =
+      'For you, status: "completed" means that your own part of the work the spec assigns you is done: every item it assigns you, including ' +
+      "carried-over fixes and tests listed under it, is finished and committed. Work that belongs to the other builder being unfinished is " +
+      'expected and is never a reason to report status: "blocked" or "halted".';
+  } else if (!b.partSplit) {
+    completed =
+      'For you, status: "completed" means that your own work, the whole phase, is done: every item the spec lists, including carried-over ' +
+      "fixes and tests, is finished and committed.";
+  } else {
+    const own = b.position === "first" ? "Part A" : "Part B";
+    const other = b.position === "first" ? "Part B" : "Part A";
+    const handedOnItems = b.position === "second" && b.carriedOver !== undefined;
+    const reason = handedOnItems
+      ? ""
+      : b.position === "first"
+        ? ` ${other} being unfinished is expected (it is the second builder's work, still to come) and is never a reason to report status: "blocked" or "halted".`
+        : ` ${other} being unfinished is never a reason to report status: "blocked" or "halted" either: name any such gap in open_questions and carry on with ${own}.`;
+    completed =
+      `For you, status: "completed" means that your own part, ${own}, is done: every item the spec assigns to ${own}, including carried-over ` +
+      `fixes and tests listed under it, is finished and committed.${reason}`;
+  }
+  const handedOn = carriedOverParagraph(b);
+  const mine = b !== undefined && !b.partSplit ? "your assigned work" : handedOn !== null ? "your own part and the items handed on to you" : "your own part";
+  return [
+    completed,
+    ...(handedOn !== null ? [`For you, status: "completed" also means that the items the first builder left unfinished are finished and committed.`] : []),
+    `Before you write the hand-over record, check ${mine} item by item against the spec, and run the tests and checks it names for it. Keep ` +
+      `working on anything still undone: do not stop while an item of ${mine} is open and you can still do it. Report status: "blocked" or ` +
+      `status: "halted" (with a populated halt object) only when you cannot do an item of ${mine}, and then name that item and say why in ` +
+      `work_done. Never report status: "completed" while any item of ${mine} is undone or while your own checks fail.`,
+  ].join(" ");
+}
+
+/**
+ * The rule that a builder decides for itself instead of ending its turn with a question. A smaller builder model did most of its part, then
+ * ended its turn "blocked" on "which approach should resolve this shim?" and on whether a small spec/code field-name mismatch mattered; nobody
+ * can answer a headless turn, so the phase stopped. Builder-only: the reviewer's instructions are unchanged. It adds no permission: every
+ * prohibition stays, and a choice that would need one of them is reported "blocked".
+ */
+function builderDecisionParagraph(): string {
+  return [
+    "Nobody can answer you during this turn, so never end your turn to ask a question or to wait for a decision.",
+    "When you face a choice, including a small mismatch between the spec's wording and what actually works, pick the most conservative option " +
+      "that satisfies the locked PRD and the spec's intent, implement it, record the choice and the alternative you did not take in " +
+      "open_questions, and finish the item.",
+    'A question is never, by itself, a reason to report status: "blocked". Report status: "blocked" only after you have actually tried the item ' +
+      "and it cannot be done, and then name the item, what you tried and what failed in work_done.",
+    "Choosing never allows you to weaken, skip or delete a test or a check, edit the locked PRD, run a destructive git command, or do anything " +
+      'else the rules in this prompt and in your context file forbid. If the only way forward needs one of those, report status: "blocked" ' +
+      "and say so in work_done.",
+  ].join(" ");
+}
+
+function testReportParagraph(path: string): string {
+  return (
+    `Optional self-report of tests: if you ran any tests during this turn, you may write a JSON file to the exact path "${path}" of the form ` +
+    '{"test_runs":[{"scope":"targeted","result":"passed","duration_seconds":12}]}, one entry per test command you ran, where scope is "targeted" ' +
+    '(only some tests) or "full" (the whole test suite) and result is "passed" or "failed". Put no commands, test output, file contents or secrets in it. ' +
+    "OSA keeps only these values, labels them as your own report, and never treats them as proof that tests passed. If you ran no tests, do not write the file."
+  );
 }
 
 /**
@@ -169,13 +323,21 @@ export interface ProtocolInstructionParams {
  * required artifacts are now asked for identically, so the prompt's coverage matches exactly what
  * `assertLooprArtifactsReferenced()` enforces. Implements PHASE_3_SPEC.md §6.2, PHASE_4_SPEC.md
  * §6.2.
+ *
+ * [DECISION] A builder turn never receives the whole-phase completion rule ("never report completed when the phase is not actually done");
+ * only the reviewer does. Two builders share each phase, and a real run had the first one report "blocked" because the second builder's
+ * Part B was still undone, which stopped the phase before the second builder ran. A builder is instead told which turn it is and which part
+ * of the spec is its own ({@link BuilderAssignment}), and "completed" means that part is done; the other part being unfinished is expected.
+ * The honest-halt duty is kept, scoped to the builder's own part: it still reports "blocked"/"halted" when it cannot do an item of it.
  */
 export function buildProtocolInstructions(p: ProtocolInstructionParams): string {
+  const isBuilder = p.role === "executor";
   return [
     `You are participating in an OSA dispatched ${p.role} turn.`,
     `Read the phase spec at repo-relative path "${p.specRepoRelPath}", do the work it describes, ` +
       `and record it in artifacts_read.`,
     "",
+    ...(p.builder !== undefined && isBuilder ? [builderAssignmentParagraph(p.builder), ""] : []),
     `Read loopr's foundational problem-statement artifact for this build at repo-relative path ` +
       `"${p.babyPrdRepoRelPath}" and record it in artifacts_read.`,
     "",
@@ -194,10 +356,11 @@ export function buildProtocolInstructions(p: ProtocolInstructionParams): string 
       "stop, even when the previous turn already did the work or you changed nothing. This session is " +
       "headless: nobody can message you after you stop and no background job can wake you, so never start a " +
       "command in the background and then end your turn to wait for it. If a command may take longer than " +
-      "about two minutes (a whole test suite, a long build), run a narrower one instead (the tests of the " +
-      "files you changed), or run it in the foreground with an explicit timeout, and write the record from " +
-      "what you have actually seen. A turn that ends with only a note that it is waiting for something, and " +
-      "no record, is refused.",
+      "about two minutes (a long build, a large set of tests), run a narrower one instead, or run it in the " +
+      "foreground with an explicit timeout, and write the record from what you have actually seen. Run the " +
+      "tests relevant to the files you changed, and the tests of code that depends on those files where you " +
+      "can tell. OSA runs the project's full test suite itself before the review, so do not run it " +
+      "repeatedly. A turn that ends with only a note that it is waiting for something, and no record, is refused.",
     "",
     "You must commit your work to git before your turn ends. Stage and commit every file you " +
       "created or modified this turn (git add, then git commit), so that at least one new commit " +
@@ -213,7 +376,7 @@ export function buildProtocolInstructions(p: ProtocolInstructionParams): string 
       "work in the working tree exactly as it is, say so plainly in work_done, and finish your turn. " +
       "OSA detects working-tree changes after your process exits and commits them on your " +
       "behalf. In that specific case only, an uncommitted working tree is not a reason to report " +
-      'status: "blocked": if the actual task the spec asked for is genuinely done, report status: ' +
+      `status: "blocked": if ${isBuilder ? "your own part of the work the spec assigns you" : "the actual task the spec asked for"} is genuinely done, report status: ` +
       '"completed". This exception is about being unable, never about not having got round to it. ' +
       "If git works in your environment, the paragraph above applies in full and you must run the " +
       "commit yourself -- attempt it first, and fall back to this only after git has actually " +
@@ -223,6 +386,7 @@ export function buildProtocolInstructions(p: ProtocolInstructionParams): string 
       "AI-attribution or model-generation trailer of any kind (no co-authored-by line naming an AI " +
       'assistant or model, no "generated with" tool credit, no emoji generation credit). A commit ' +
       "carrying one of those fails the whole run outright as a boundary violation, with no retry.",
+    ...(p.testReportAbsPath !== undefined ? ["", testReportParagraph(p.testReportAbsPath)] : []),
     "",
     "The repo and spec_ref values you write are advisory only: OSA independently " +
       "recomputes both from its own git and file-hash inspection after your turn ends, and " +
@@ -236,9 +400,11 @@ export function buildProtocolInstructions(p: ProtocolInstructionParams): string 
       "never under a key name that resembles one either. This is PRD §6.4's isolation rule, " +
       "enforced mechanically before your record is even parsed.",
     "",
-    'If you cannot complete the phase, report status: "blocked" or status: "halted" (with a ' +
-      'populated halt object) honestly. Never report status: "completed" when the phase is not ' +
-      "actually done.",
+    isBuilder
+      ? `${builderCompletionParagraph(p.builder)}\n\n${builderDecisionParagraph()}`
+      : 'If you cannot complete the phase, report status: "blocked" or status: "halted" (with a ' +
+          'populated halt object) honestly. Never report status: "completed" when the phase is not ' +
+          "actually done.",
   ].join("\n");
 }
 
@@ -339,6 +505,13 @@ export interface BuildExecutorPromptParams {
    * that has no reason to know about this capability keeps parsing unchanged.
    */
   readonly roleTaskInstructions?: string | null;
+  /**
+   * Which builder turn this is and whether the spec splits the work into parts, from the turn's slot in the plan. Optional, like
+   * {@link roleTaskInstructions}, so a call site that has no reason to know keeps working: it is then read from `priorRecord` (none = the
+   * first builder) and the spec is taken to be split, which `assertTwoParts()` demands of every generated spec.
+   */
+  readonly builder?: BuilderAssignment;
+  readonly testReportAbsPath?: string;
 }
 
 /**
@@ -362,6 +535,8 @@ export function buildExecutorPrompt(params: BuildExecutorPromptParams): string {
       specRepoRelPath: params.specRepoRelPath,
       babyPrdRepoRelPath: params.babyPrdRepoRelPath,
       contextRepoRelPath: params.contextRepoRelPath,
+      builder: params.builder ?? { position: params.priorRecord === null ? "first" : "second", partSplit: true },
+      ...(params.testReportAbsPath !== undefined ? { testReportAbsPath: params.testReportAbsPath } : {}),
     }),
   );
   if (params.priorRecord !== null) {
@@ -403,6 +578,16 @@ export function buildArtifactProductionInstructions(expectedArtifactPath: string
     `Commit "${expectedArtifactPath}", along with every other file you changed this turn, in this ` +
       "turn's own git commit -- the commit requirement in the protocol instructions above covers " +
       "this file too.",
+    ...(isFinalPhase
+      ? []
+      : [
+          "State behaviour, interfaces (signatures and data shapes), constraints, edge cases and tests. " +
+            "Do NOT write near-code: no function bodies or step-by-step code. Code blocks only for interface or type declarations and data formats.",
+          "Keep every acceptance criterion, security constraint and cross-phase contract. Include an 'Acceptance-criteria mapping' section that " +
+            "lists each AC<n> ID (the n-th item of the locked PRD's acceptance-criteria list) with the phase that covers it; OSA checks it. " +
+            "Length is guidance only (aim for roughly 15 KB or less) and is never a reason to drop required content.",
+          "Tell the next agents to run only the tests relevant to the files they touch and their dependents; do not ask for repeated full-suite runs.",
+        ]),
   ].join("\n");
 }
 
@@ -429,6 +614,9 @@ export interface BuildReviewerPromptParams {
    * pre-existing-call-site reason.
    */
   readonly roleTaskInstructions?: string | null;
+  readonly testReportAbsPath?: string;
+  /** OSA's own test-suite result for this phase, built by {@link suiteReviewParagraph}; omitted when no gate is in use. */
+  readonly suiteResult?: SuiteReview;
 }
 
 /**
@@ -443,6 +631,19 @@ export interface BuildReviewerPromptParams {
  * previous `HandoffRecord`'s allow-listed fields -- never from provider log files". Implements
  * PHASE_3_SPEC.md §6.2, PHASE_4_SPEC.md §6.2.
  */
+/** OSA's own test-suite result as the reviewer is told it. Built by OSA from the verdict only; never model text or test output. */
+export type SuiteReview =
+  | { readonly kind: "passed"; readonly commit: string; readonly durationMs: number | null }
+  | { readonly kind: "unverified"; readonly reason: string };
+
+export function suiteReviewParagraph(review: SuiteReview): string {
+  if (review.kind === "passed") {
+    const took = review.durationMs === null ? "" : ` (${(review.durationMs / 1000).toFixed(1)} s)`;
+    return `OSA ran the project's test command on commit ${review.commit}: passed${took}.`;
+  }
+  return `OSA did not run the project's tests for this phase: ${review.reason}. Treat the tests as unverified.`;
+}
+
 export function buildReviewerPrompt(params: BuildReviewerPromptParams): string {
   const parts: string[] = [getRole("reviewer").profileSummary];
   if (params.roleTaskInstructions !== null && params.roleTaskInstructions !== undefined) {
@@ -455,11 +656,15 @@ export function buildReviewerPrompt(params: BuildReviewerPromptParams): string {
       specRepoRelPath: params.specRepoRelPath,
       babyPrdRepoRelPath: params.babyPrdRepoRelPath,
       contextRepoRelPath: params.contextRepoRelPath,
+      ...(params.testReportAbsPath !== undefined ? { testReportAbsPath: params.testReportAbsPath } : {}),
     }),
     buildArtifactProductionInstructions(params.expectedArtifactPath, params.isFinalPhase),
     buildHandoffContext(params.priorRecord),
     `Diff under review (${params.specRepoRelPath}'s executor turns):\n${truncateDiff(params.diff)}`,
   );
+  if (params.suiteResult !== undefined) {
+    parts.push(suiteReviewParagraph(params.suiteResult));
+  }
   if (params.retryNote !== null) {
     parts.push(params.retryNote);
   }
