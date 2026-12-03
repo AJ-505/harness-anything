@@ -1,17 +1,17 @@
 # Mutation report
 
-Generated: 2026-12-03T22:31:26.749Z
+Generated: 2026-12-03T22:36:15.665Z
 
 Source: working tree
 
 Dev-only artifact. `scripts/mutation-test.mjs` copies `src` and `test` to a temporary directory, applies one semantic mutation at a time, and runs the targeted test file with Vitest. The repository and its dependencies are not modified. Set `MUTATION_REF=<git ref>` to pin the source snapshot.
 
 - Mutations: 20
-- Killed: 18
-- Survived: 1
+- Killed: 19
+- Survived: 0
 - Equivalent on POSIX: 1
-- Baseline: 6/6 targeted test files pass unmutated
-- Runtime: 181.0s
+- Baseline: 7/7 targeted test files pass unmutated
+- Runtime: 185.5s
 
 | Module | Mutation | Test command | Result |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Dev-only artifact. `scripts/mutation-test.mjs` copies `src` and `test` to a temp
 | src/main/runs/path-guard.ts | skip realpath on the target | `npx vitest run test/path-guard.test.ts` | KILLED |
 | src/shared/validation.ts | accept a prompt of 40,001 characters | `npx vitest run test/property.test.ts` | KILLED |
 | src/shared/validation.ts | accept 21 files | `npx vitest run test/property.test.ts` | KILLED |
-| src/shared/validation.ts | allow a leading dash in file paths | `npx vitest run test/property.test.ts` | SURVIVED |
+| src/shared/validation.ts | allow a leading dash in file paths | `npx vitest run test/property.test.ts test/ipc-security.test.ts` | KILLED |
 | src/shared/validation.ts | skip the run id regex when parsing events | `npx vitest run test/property.test.ts` | KILLED |
 | src/main/runs/run-store.ts | report every terminal status as running | `npx vitest run test/status.test.ts` | KILLED |
 | src/main/runs/run-store.ts | remove the gate branch | `npx vitest run test/status.test.ts` | KILLED |
@@ -36,11 +36,5 @@ Dev-only artifact. `scripts/mutation-test.mjs` copies `src` and `test` to a temp
 | src/main/engine/command.ts | remove the maxBytes cap | `npx vitest run test/command.test.ts` | KILLED |
 | src/main/engine/command.ts | skip the timeout SIGTERM kill | `npx vitest run test/command.test.ts` | KILLED |
 
-## Survived mutations
-
-Each survivor is a real gap. The assertion below kills it.
-
-### src/shared/validation.ts: allow a leading dash in file paths
-
-Missing test: Call `validateStartRequest({ ...validRequest, files: ["-x.ts"] })` and assert it throws `files must be a list`, so a path cannot be mistaken for a command flag.
+Every mutation was killed by the targeted suite.
 

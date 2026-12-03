@@ -2,6 +2,16 @@
 
 This folder and the root `.kiro/` folder hold the spec for the Harnessify desktop app, in Kiro's format. It contains no app code.
 
+## Electron build (3 December 2026)
+
+The working Electron vertical slice is in [`apps/desktop/`](../../apps/desktop/). It implements
+the run library, run detail, timeline, evidence rail, gate, providers with Kiro consent,
+settings, demo fixtures and a tested engine client. Read
+[`apps/desktop/README.md`](../../apps/desktop/README.md) and
+[`apps/desktop/docs/VERIFICATION.md`](../../apps/desktop/docs/VERIFICATION.md) first.
+
+The Rune proposal below is a separate design option. It is not the stack of this build.
+
 ## Rune proposal (2 December 2026)
 
 The stack and agent-transport decisions in the Kiro spec are under review. [RUNE-PROPOSAL.md](RUNE-PROPOSAL.md)
