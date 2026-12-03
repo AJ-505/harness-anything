@@ -252,7 +252,7 @@ test("FAKE CLI, build turn: the argv the binary receives is the one built; it ru
   const inv = adapter.buildInvocation(request({ repoDir: repo, modelOverride: "claude-haiku-5.5", tier: "research-grade" }));
   const { raw, record } = await runFake({ ...inv, cwd: repo }, "ok");
   assert.deepStrictEqual(record?.argv, [...inv.args]);
-  assert.equal(record?.cwd, await realpath(repo));
+  assert.equal(record === null ? null : await realpath(record.cwd), await realpath(repo));
   assert.ok(record?.entries.includes("README.md"), "a build turn runs IN the project folder");
   assert.deepStrictEqual(adapter.interpretResult(raw), { ok: true, record: null, failure: null });
   await rm(repo, { recursive: true, force: true });
