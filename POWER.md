@@ -42,7 +42,7 @@ Supporting tools:
 - The pipeline runs plan, spec, build and independent review in a sandboxed git worktree. Never claim a build succeeded until `osa_status` reports success; a failed check stays failed; do not silence errors.
 - Two confirmations are required. The first yes approves the plan and unlocks `osa_spec`. The second yes approves the spec and unlocks `osa_build`. `plan_sha256` and `spec_sha256` tie each yes to exactly the artifact shown. If an artifact changes, re-show it and re-ask.
 - Treat run artifacts under `.osa/` and `runs/` as records; do not edit them by hand.
-- Kiro drives this power; inside, the harness dispatches to its own provider CLIs (Claude Code, Codex CLI, Antigravity CLI, OpenCode, Copilot CLI). Kiro CLI as an `osa` provider is a planned "Kiro port", not shipped.
+- Kiro drives this power; inside, the harness dispatches to its own provider CLIs (Claude Code, Codex CLI, Antigravity CLI, OpenCode, Copilot CLI). Kiro CLI is also an `osa` provider (`kiro-cli`): name it in `providers.pair` or in `roles` to give it a seat.
 - Power steering ships in `dev.kiro/steering/` and applies while the power is active. `.kiro/steering/` in this repository applies only when this repository is the open workspace.
 - Nothing in this power changes safety rules: no secrets in memory, no force-pushes, no merging; this power itself never merges anything.
 

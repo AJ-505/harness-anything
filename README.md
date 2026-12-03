@@ -14,7 +14,7 @@ Early. Read this table before assuming a feature exists.
 | Formal-verification gates | Planned |
 | Adapt layer: Profile, Scout, Match, Assemble, Port, Prove | Planned |
 | Kiro power (Agent Plugins 1.0.0: MCP tools, skills, steering) | **Working**, see [Use as a Kiro power](#use-as-a-kiro-power) |
-| Kiro port (Kiro CLI as an `osa` provider) | Planned |
+| Kiro port (Kiro CLI as an `osa` provider) | **Working** (carried from OSA, see [PRIOR_WORK.md](PRIOR_WORK.md)): provider id `kiro-cli`, usable as a seat or role; prompt sent on standard input |
 
 The design is in [docs/harness-anything-v1.md](docs/harness-anything-v1.md).
 
