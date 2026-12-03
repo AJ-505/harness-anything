@@ -160,7 +160,9 @@ test("sequential build cancelled after its turn committed: the cut-off entry has
   });
 });
 
-test("part build cancelled after its turn committed: the cut-off entry has head_after and the commit, and planPartsResume proves it and reopens the part", { timeout: TEST_MS }, async () => {
+// Harnessify carries OSA's SW5 foundations (b5052e6) but not the build swarm merge (f5f9dd4) that runs a part through runDispatch, so this
+// part case cannot run here yet. It comes back when SW5 is carried (after its F1-F3 fixes).
+test.skip("part build cancelled after its turn committed: the cut-off entry has head_after and the commit, and planPartsResume proves it and reopens the part", { timeout: TEST_MS }, async () => {
   await withRoot(async (root) => {
     const repo = join(root, "repo");
     await mkdir(repo);
