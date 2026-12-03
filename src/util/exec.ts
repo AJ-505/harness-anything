@@ -77,6 +77,20 @@ export function currentRunCancelled(): boolean {
 }
 
 /**
+ * Runs `fn` with the surrounding cancel scope exited, so a process it starts is not refused for the run having been cancelled. For READS made
+ * after a cancelled child is already dead (git rev-parse / rev-list to close a cut-off turn's ledger entry), never for anything that writes or
+ * starts new work. The process's own hard timeout (`timeoutMs`) still applies; only the abort-on-cancel link is absent.
+ */
+export function outsideCancelScope<T>(fn: () => Promise<T>): Promise<T> {
+  return cancelScope.exit(fn);
+}
+
+/** The cancel signal of the surrounding run, or undefined outside a cancel scope. Reads only: it changes nothing and starts nothing. */
+export function currentRunSignal(): AbortSignal | undefined {
+  return cancelScope.getStore();
+}
+
+/**
  * Waits `ms`, but rejects with `RunCancelledError` the moment the surrounding run is cancelled (or immediately if it already was), so a
  * back-off wait never delays `osa_cancel`. Outside a cancel scope it is a plain timer.
  */
