@@ -31,8 +31,9 @@ const GOLDEN_PURPOSES = [
   "implication",
 ];
 const CRITIC_PURPOSES = ["lateral-architecture", "implication", "fidelity"];
+// Harnessify reports four feature switches (formal.mode is its own), so four feature_state events.
 const NO_POOL_EVENTS: string[] = [
-  "academic_query", "assumptions_generated", "config_loaded", "feature_state", "feature_state", "feature_state", "github_lookup", "global_memory_failed",
+  "academic_query", "assumptions_generated", "config_loaded", "feature_state", "feature_state", "feature_state", "feature_state", "github_lookup", "global_memory_failed",
   "implication_done", "lateral_arch_done", "memory_written", "prd_integrity_verified", "prd_integrity_verified", "prd_integrity_verified", "prd_locked",
   "process_level_decided", "progress_marked", "progress_marked", "progress_marked", "research_crosscheck", "research_docs_checked", "research_item_done",
   "research_item_done", "research_item_done", "research_reuse_failed", "research_reuse_failed", "research_validated", "review_independence", "review_independence",
