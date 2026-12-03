@@ -69,6 +69,21 @@ The first start installs the power's dependencies automatically, then connects t
 The base harness is [OSA (One-Shot Anything)](https://github.com/Kaide-LABS/osa), imported as pre-existing code.
 [PRIOR_WORK.md](PRIOR_WORK.md) says exactly what was imported and where new work starts.
 
+A second import (2026-12-03) brought OSA's later work in, listed in PRIOR_WORK.md with its commit range:
+
+- Turn retry after a network outage, exact-turn resume with a turn ledger, stall detection, and cut-off work kept.
+- Per-role seats (`roles`, with a `premortem` role for Harnessify's pre-mortem), and changing seats at the approval gate.
+- A per-phase test-suite gate with test-command detection and approval, per-run measurements, light and full
+  process levels, and an acceptance-criteria mapping check (see [docs/osa/DEFAULT_CHANGES.md](docs/osa/DEFAULT_CHANGES.md)).
+- A provider pool with research and spec swarms (only when a pool is set), limit fallback (off by default) and a
+  red-team agent on the spec (off by default).
+- Approval of every risky assumption, the spec's own included (`spec_risky_assumptions`).
+- Kiro CLI as a provider (`kiro-cli`).
+- The `harnessify` command (`watch`, `status`, `resume`, `cancel`, `--notify`) beside `osa`, and a user-level
+  defaults file (`~/.osa/config.json` or `OSA_USER_CONFIG`).
+
+OSA's own README, with these features, is kept at [docs/osa/OSA_README.md](docs/osa/OSA_README.md).
+
 ## Licence
 
 Proprietary. All rights reserved. See [LICENSE](LICENSE).
