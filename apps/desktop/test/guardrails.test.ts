@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 import { canApprove, riskyAssumptions } from "../src/shared/gate";
+import { providersWithConsent } from "../src/main/providers/registry";
+import { KIRO_TERMS_VERSION } from "../src/shared/types";
 import type { Assumption, GateView } from "../src/shared/types";
 
 const SRC = join(process.cwd(), "src");
@@ -59,6 +61,19 @@ describe("structural guardrails", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("keeps approval on the gate page only", async () => {
+    const detail = await readFile(join(SRC, "renderer/components/RunDetail.tsx"), "utf8");
+    expect(detail).not.toContain("onApprove");
+    expect(detail).not.toContain("Approve as written");
+  });
+
+  it("expires Kiro consent when the terms version changes", () => {
+    const stale = providersWithConsent({ kiroConsentAt: "2026-01-01", kiroTermsVersion: "old" });
+    const current = providersWithConsent({ kiroConsentAt: "2026-01-01", kiroTermsVersion: KIRO_TERMS_VERSION });
+    expect(stale.find((p) => p.id === "kiro-cli")?.consentGranted).toBe(false);
+    expect(current.find((p) => p.id === "kiro-cli")?.consentGranted).toBe(true);
+  });
+
   it("keeps the preload API one method per action, with no generic invoke", async () => {
     const preload = await readFile(join(SRC, "preload/index.ts"), "utf8");
     expect(preload).not.toMatch(/exposeInMainWorld\([^)]*ipcRenderer/);
@@ -68,8 +83,7 @@ describe("structural guardrails", () => {
   });
 });
 
-describe("gate invariant", () => {
-  const gate = (riskyPlan: Assumption[], riskySpec: Assumption[] = [], decided = false): GateView => ({
+const makeGate = (riskyPlan: Assumption[], riskySpec: Assumption[] = [], decided = false): GateView => ({
     runId: "run-1",
     specSha256: "a".repeat(64),
     tldr: "t",
@@ -83,10 +97,12 @@ describe("gate invariant", () => {
     decided: decided
       ? { at: "2026-01-01T00:00:00.000Z", decision: "approve", specSha256: "a".repeat(64), accepted: [], corrected: [] }
       : undefined,
-  });
+});
 
+
+describe("gate invariant", () => {
   it("requires every risky assumption from both lists", () => {
-    const g = gate(
+    const g = makeGate(
       [{ index: 1, text: "one", tag: "risky" }],
       [
         { index: 2, text: "two", tag: "risky" },
@@ -99,7 +115,7 @@ describe("gate invariant", () => {
   });
 
   it("refuses a second approval", () => {
-    const g = gate([{ index: 1, text: "one", tag: "risky" }], [], true);
+    const g = makeGate([{ index: 1, text: "one", tag: "risky" }], [], true);
     expect(canApprove(g, [1], [])).toBe(false);
   });
 });

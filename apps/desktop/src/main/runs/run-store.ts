@@ -1,9 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { ArtifactRef, GateView, RunDetail, RunStatus, RunSummary, SeatView, Stage, Verification } from "../../shared/types";
 import { isRunId } from "../../shared/validation";
-import { resolveInsideSync } from "./path-guard";
+import { resolveInside } from "./path-guard";
 import { tailEvents } from "./tailer";
 
 const EMPTY_VERIFICATION: Verification = { tests: "not recorded", typecheck: "not recorded", reviewVerdict: "not recorded" };
@@ -202,16 +201,24 @@ export async function loadRun(repoDir: string, id: string): Promise<RunDetail> {
   return { ...run, events, gate, artifacts, warnings: [] };
 }
 
-export function safeArtifactPath(repoDir: string, runId: string, relPath: string): string {
+export async function resolveArtifactPath(repoDir: string, runId: string, relPath: string): Promise<string> {
   if (!isRunId(runId)) throw new Error("Invalid run id");
   const roots = [join(repoDir, "runs", runId), join(repoDir, ".osa", "runs", runId)];
-  for (const root of roots) {
-    try {
-      const target = resolveInsideSync(root, relPath);
-      if (existsSync(target)) return target;
-    } catch {
-      // try the other root
-    }
+  const results = await Promise.all(
+    roots.map(async (root): Promise<{ path: string | null; error: unknown }> => {
+      try {
+        const target = await resolveInside(root, relPath);
+        return { path: (await stat(target)).isFile() ? target : null, error: null };
+      } catch (error) {
+        return { path: null, error };
+      }
+    }),
+  );
+  for (const result of results) {
+    const message = String(result.error);
+    if (result.error && (message.includes("escapes") || message.includes("Invalid path"))) throw result.error;
   }
-  return resolveInsideSync(roots[1] ?? join(repoDir, ".osa", "runs", runId), relPath);
+  const found = results.find((result) => result.path !== null)?.path;
+  if (found) return found;
+  throw new Error("Artifact not found inside the run folder");
 }

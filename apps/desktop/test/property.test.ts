@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { JsonlCarry, decodeJsonlChunk } from "../src/main/runs/tailer";
 import { isSafeRelativePath, parseEngineEvent, validateStartRequest } from "../src/shared/validation";
 import { canApprove, riskyAssumptions } from "../src/shared/gate";
-import type { Assumption, EngineEvent, GateView } from "../src/shared/types";
+import type { Assumption, EngineEvent } from "../src/shared/types";
 
 const EVENT_NAMES = ["run_started", "stage_started", "gate_ready", "run_finished", "日本語イベント", "événement"];
 const UNICODE_TEXT = ["日本語テキスト", "emoji 😀🚀", "Привет мир", "naïve café", "a".repeat(40)];

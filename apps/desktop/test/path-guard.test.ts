@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { resolveInside, resolveInsideSync } from "../src/main/runs/path-guard";
-import { safeArtifactPath } from "../src/main/runs/run-store";
+import { resolveArtifactPath } from "../src/main/runs/run-store";
 import { isSafeRelativePath } from "../src/shared/validation";
 
 describe("resolveInside", () => {
@@ -94,31 +94,53 @@ describe("resolveInsideSync", () => {
   });
 });
 
-describe("safeArtifactPath", () => {
-  const repo = resolve("/tmp/example-repo");
+describe("resolveArtifactPath", () => {
+  let repo: string;
 
-  it("resolves a valid artifact inside the run folder", () => {
-    const result = safeArtifactPath(repo, "run-1", "spec/PHASE_1_SPEC.md");
-    expect(result).toBe(join(repo, ".osa", "runs", "run-1", "spec", "PHASE_1_SPEC.md"));
+  beforeEach(async () => {
+    repo = await mkdtemp(join(tmpdir(), "artifact-"));
+    await mkdir(join(repo, "runs", "run-1", "spec"), { recursive: true });
+    await writeFile(join(repo, "runs", "run-1", "spec", "PHASE_1_SPEC.md"), "spec");
   });
 
-  it("rejects a parent-directory escape", () => {
-    expect(() => safeArtifactPath(repo, "run-1", "../other-run/report.md")).toThrow("Path escapes the run folder");
-    expect(() => safeArtifactPath(repo, "run-1", "spec/../../../../etc/passwd")).toThrow("Path escapes the run folder");
+  afterEach(async () => {
+    await rm(repo, { recursive: true, force: true });
   });
 
-  it("rejects an absolute path", () => {
-    expect(() => safeArtifactPath(repo, "run-1", "/etc/passwd")).toThrow("Path escapes the run folder");
+  it("resolves an artifact in the human runs folder", async () => {
+    const result = await resolveArtifactPath(repo, "run-1", "spec/PHASE_1_SPEC.md");
+    expect(result).toBe(join(repo, "runs", "run-1", "spec", "PHASE_1_SPEC.md"));
   });
 
-  it("rejects empty and NUL paths", () => {
-    expect(() => safeArtifactPath(repo, "run-1", "")).toThrow("Invalid path");
-    expect(() => safeArtifactPath(repo, "run-1", "a\0b")).toThrow("Invalid path");
+  it("resolves an artifact in the engine state folder", async () => {
+    await mkdir(join(repo, ".osa", "runs", "run-1", "handoff"), { recursive: true });
+    await writeFile(join(repo, ".osa", "runs", "run-1", "handoff", "turn.json"), "{}");
+    const result = await resolveArtifactPath(repo, "run-1", "handoff/turn.json");
+    expect(result).toBe(join(repo, ".osa", "runs", "run-1", "handoff", "turn.json"));
   });
 
-  it("rejects a run id that is not a plain run name", () => {
-    expect(() => safeArtifactPath(repo, "..", "report.md")).toThrow("Invalid run id");
-    expect(() => safeArtifactPath(repo, "../run-1", "report.md")).toThrow("Invalid run id");
-    expect(() => safeArtifactPath(repo, "a/b", "report.md")).toThrow("Invalid run id");
+  it("rejects a parent-directory escape", async () => {
+    await expect(resolveArtifactPath(repo, "run-1", "../other-run/report.md")).rejects.toThrow("Path escapes the run folder");
+    await expect(resolveArtifactPath(repo, "run-1", "spec/../../../../etc/passwd")).rejects.toThrow("Path escapes the run folder");
+  });
+
+  it("rejects an absolute path", async () => {
+    await expect(resolveArtifactPath(repo, "run-1", "/etc/passwd")).rejects.toThrow("Path escapes the run folder");
+  });
+
+  it("rejects empty and NUL paths", async () => {
+    await expect(resolveArtifactPath(repo, "run-1", "")).rejects.toThrow("Invalid path");
+    await expect(resolveArtifactPath(repo, "run-1", "a\0b")).rejects.toThrow("Invalid path");
+  });
+
+  it("rejects a symlinked artifact that points outside the run", async () => {
+    await symlink("/etc/hostname", join(repo, "runs", "run-1", "spec", "escape.txt"));
+    await expect(resolveArtifactPath(repo, "run-1", "spec/escape.txt")).rejects.toThrow("Path escapes the run folder");
+  });
+
+  it("rejects a run id that is not a plain run name", async () => {
+    await expect(resolveArtifactPath(repo, "..", "report.md")).rejects.toThrow("Invalid run id");
+    await expect(resolveArtifactPath(repo, "../run-1", "report.md")).rejects.toThrow("Invalid run id");
+    await expect(resolveArtifactPath(repo, "a/b", "report.md")).rejects.toThrow("Invalid run id");
   });
 });

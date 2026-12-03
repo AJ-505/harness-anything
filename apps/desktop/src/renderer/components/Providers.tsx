@@ -12,6 +12,7 @@ interface ProvidersProps {
   providers: ProviderView[];
   onConsent(id: ProviderId): void;
   onRefresh(): void;
+  demo?: boolean;
 }
 
 const AUTH_LABELS: Record<AuthState, string> = {
@@ -128,7 +129,7 @@ function ProviderRow({ provider, onOpenConsent }: ProviderRowProps) {
   );
 }
 
-export function Providers({ providers, onConsent, onRefresh }: ProvidersProps) {
+export function Providers({ providers, onConsent, onRefresh, demo = false }: ProvidersProps) {
   const [consentFor, setConsentFor] = useState<ProviderView | null>(null);
   const enabled = providers.filter(isEnabled);
   const notEnabled = providers.filter((provider) => !isEnabled(provider));
@@ -141,6 +142,11 @@ export function Providers({ providers, onConsent, onRefresh }: ProvidersProps) {
 
   return (
     <section className="providers" aria-labelledby="providers-title">
+      {demo ? (
+        <div className="demo-banner" role="note">
+          Demo data. Provider versions and auth states are fixtures, not live checks. The engine doctor is the source of truth.
+        </div>
+      ) : null}
       <header className="providers-header">
         <div className="providers-heading">
           <p className="providers-eyebrow">Providers</p>

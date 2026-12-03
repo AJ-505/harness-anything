@@ -23,21 +23,18 @@ export function App(): React.JSX.Element {
   const [runs, setRuns] = useState<RunSummary[]>(demoRuns);
   const [selectedId, setSelectedId] = useState<string | null>(demoRuns[0]?.id ?? null);
   const [detail, setDetail] = useState<RunDetail | null>(demoDetails[demoRuns[0]?.id ?? ""] ?? null);
-  const [gate, setGate] = useState<GateView | null>(null);
+  const initialView = new URLSearchParams(window.location.search).get("view");
+  const [gate, setGate] = useState<GateView | null>(
+    initialView === "gate" ? (demoDetails[demoRuns[0]?.id ?? ""]?.gate ?? null) : null,
+  );
   const [providers, setProviders] = useState<ProviderView[]>(demoProviders);
   const [settings, setSettings] = useState<Settings>(FALLBACK_SETTINGS);
-  const [view, setView] = useState<View>("runs");
+  const [view, setView] = useState<View>(initialView === "providers" ? "provider" : "runs");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const demoView = new URLSearchParams(window.location.search).get("view");
-    if (demoView === "providers") setView("provider");
-    if (demoView === "gate") {
-      const demo = demoDetails[demoRuns[0]?.id ?? ""];
-      setGate(demo?.gate ?? null);
-    }
     const desktop = window.desktop;
     if (!desktop) return;
     void Promise.all([desktop.listRuns(""), desktop.doctor(), desktop.getSettings()])
@@ -246,7 +243,12 @@ export function App(): React.JSX.Element {
 
         <div className="content">
           {view === "provider" ? (
-            <Providers providers={providers} onConsent={(id) => void grantConsent(id)} onRefresh={() => void window.desktop?.doctor().then(setProviders)} />
+            <Providers
+              providers={providers}
+              demo
+              onConsent={(id) => void grantConsent(id)}
+              onRefresh={() => void window.desktop?.doctor().then(setProviders)}
+            />
           ) : view === "settings" ? (
             <SettingsView settings={settings} onSave={(next) => void saveSettings(next)} />
           ) : selected ? (
@@ -255,7 +257,6 @@ export function App(): React.JSX.Element {
               onBack={() => setView("runs")}
               onOpenGate={() => setGate(selected.gate)}
               onCancel={() => void window.desktop?.cancelRun(selected.id, selected.repoDir)}
-              onApprove={approve}
             />
           ) : (
             <div className="empty">

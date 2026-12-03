@@ -859,3 +859,4 @@ textarea { min-height: 76px; resize: vertical; }
 .md-link-address { display: inline-block; margin-left: 6px; font-family: var(--mono); font-size: 9px; color: var(--ink-3); }
 .md-raw { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
 .md-image { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
+.demo-banner { margin: 0 0 14px; padding: 9px 12px; border: 1px solid var(--amber); border-radius: 6px; background: var(--amber-soft); color: var(--amber); font-size: 11px; }

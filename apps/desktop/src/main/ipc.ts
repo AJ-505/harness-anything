@@ -1,28 +1,22 @@
 import { ipcMain, shell } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute } from "node:path";
 import type { ProviderId, RunDetail, RunSummary, Settings } from "../shared/types";
 import { demoDetails, demoProviders, demoRuns } from "../shared/demo";
 import { validateApproveRequest, validateSettings, validateStartRequest } from "../shared/validation";
+import { isTrustedSenderUrl } from "../shared/security";
 import { SettingsStore } from "./settings";
 import { providersWithConsent } from "./providers/registry";
 import { loadRun, scanRuns } from "./runs/run-store";
-import { resolveInside } from "./runs/path-guard";
+import { resolveArtifactPath } from "./runs/run-store";
 
 const MAX_ARTIFACT = 5 * 1024 * 1024;
 const demoState = new Map(demoRuns.map((run) => [run.id, structuredClone(run)]));
 const demoDetailsState = new Map(Object.entries(demoDetails).map(([id, detail]) => [id, structuredClone(detail)]));
 
 function trustedSender(event: IpcMainInvokeEvent): boolean {
-  const raw = event.senderFrame?.url ?? "";
-  try {
-    const url = new URL(raw);
-    if (url.protocol === "app:") return url.host === "bundle";
-    return url.protocol === "http:" && url.hostname === "localhost" && url.port === "5173";
-  } catch {
-    return false;
-  }
+  return isTrustedSenderUrl(event.senderFrame?.url ?? "");
 }
 
 function handle<TArgs extends unknown[], TResult>(
@@ -148,19 +142,7 @@ export function registerIpc(settings: SettingsStore): void {
           truncated: false,
         };
       }
-      const roots = [join(request.repoDir, "runs", request.runId), join(request.repoDir, ".osa", "runs", request.runId)];
-      const found = await Promise.all(
-        roots.map(async (root) => {
-          try {
-            const candidate = await resolveInside(root, request.relPath);
-            return (await stat(candidate)).isFile() ? candidate : null;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      const path = found.find((candidate): candidate is string => candidate !== null) ?? null;
-      if (!path) throw new Error("Artifact not found inside the run folder");
+      const path = await resolveArtifactPath(request.repoDir, request.runId, request.relPath);
       const info = await stat(path);
       if (info.size > MAX_ARTIFACT) return { text: "", truncated: true };
       return { text: await readFile(path, "utf8"), truncated: false };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ApproveRequest, GateView, RunDetail as RunDetailData } from "../../shared/types";
+import type { GateView, RunDetail as RunDetailData } from "../../shared/types";
 import { EvidenceRail } from "./EvidenceRail";
 import { StatusBadge } from "./RunList";
 import { StageRail, formatElapsed, formatTokens, formatUsd, repoName, stageLabel } from "./StageRail";
@@ -10,7 +10,6 @@ interface RunDetailProps {
   onBack(): void;
   onOpenGate(): void;
   onCancel(): void;
-  onApprove?(request: ApproveRequest): void;
 }
 
 function useNow(active: boolean): number {
@@ -30,20 +29,7 @@ function gateTitle(gate: GateView): string {
   return "Changes were requested at the gate";
 }
 
-function approveAsWritten(run: RunDetailData, onApprove: (request: ApproveRequest) => void): void {
-  const gate = run.gate;
-  if (!gate) return;
-  const accepted = [...gate.riskyPlan, ...gate.riskySpec].map((assumption) => assumption.index);
-  onApprove({
-    runId: run.id,
-    specSha256: gate.specSha256,
-    decision: "approve",
-    accepted,
-    corrected: [],
-  });
-}
-
-export function RunDetail({ run, onBack, onOpenGate, onCancel, onApprove }: RunDetailProps) {
+export function RunDetail({ run, onBack, onOpenGate, onCancel }: RunDetailProps) {
   const live = run.status === "running" || run.status === "awaiting_approval";
   const now = useNow(live);
   const elapsedEnd = live ? new Date(now).toISOString() : run.lastEventAt ?? run.startedAt;
@@ -129,16 +115,7 @@ export function RunDetail({ run, onBack, onOpenGate, onCancel, onApprove }: RunD
                 <button type="button" className="primary" onClick={onOpenGate}>
                   Review gate
                 </button>
-                {onApprove ? (
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={() => approveAsWritten(run, onApprove)}
-                    title="Accepts every assumption exactly as written."
-                  >
-                    Approve as written
-                  </button>
-                ) : null}
+                
               </>
             ) : run.gate.decided ? (
               <p className="muted">
