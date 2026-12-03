@@ -98,11 +98,11 @@ test("AC3: a growing session log keeps a silent provider alive; without the prob
   const k = await loadScale();
   await withTmp(async (dir) => {
     const file = join(dir, "logs", "session.jsonl");
-    const script = await writeScript(dir, "append.mjs", appendEvery(file, 100, 1500 * k));
-    const r = await monitored(script, dir, [sessionLogProbe(() => [{ type: "file", path: file }])], 10_000 * k, k);
+    const script = await writeScript(dir, "append.mjs", appendEvery(file, 100, Math.max(8_000, 1500 * k)));
+    const r = await monitored(script, dir, [sessionLogProbe(() => [{ type: "file", path: file }])], Math.max(9_000, 10_000 * k), k, 5_000);
     assert.equal(r.exitCode, 0, `stderr: ${r.stderr}; stop: ${JSON.stringify(r.stop)}`);
     assert.equal(r.stop, undefined);
-    const control = await monitored(script, dir, [], 10_000 * k, k);
+    const control = await monitored(script, dir, [], Math.max(9_000, 10_000 * k), k, 5_000);
     assert.equal(control.stop?.reason, "stall");
   });
 });
