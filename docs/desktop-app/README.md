@@ -2,6 +2,13 @@
 
 This folder and the root `.kiro/` folder hold the spec for the Harnessify desktop app, in Kiro's format. It contains no app code.
 
+## Rune proposal (2 December 2026)
+
+The stack and agent-transport decisions in the Kiro spec are under review. [RUNE-PROPOSAL.md](RUNE-PROPOSAL.md)
+proposes a native Rune shell, a bundled CLI runtime, and ACP or official SDK transports for each
+downstream agent. The requirements and the security rules in the Kiro spec still apply unless the
+proposal changes them.
+
 The Kiro files already sit at the repository root: `/.kiro/specs/harnessify-desktop/` and `/.kiro/steering/desktop-app.md`.
 
 ## What is here

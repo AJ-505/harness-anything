@@ -1,0 +1,38 @@
+{
+  "name": "@harnessify/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harnessify desktop control room",
+  "main": "dist-electron/main/index.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "electron .",
+    "lint": "oxlint --deny-warnings --react-plugin --jsx-a11y-plugin --vitest-plugin --node-plugin --promise-plugin --import-plugin src test",
+    "lint:fix": "oxlint --fix --react-plugin --jsx-a11y-plugin --vitest-plugin --node-plugin --promise-plugin --import-plugin src test",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "dompurify": "3.3.1",
+    "marked": "16.4.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.1",
+    "@types/react-dom": "19.2.1",
+    "@vitejs/plugin-react": "5.1.1",
+    "electron": "45.0.0",
+    "fast-check": "4.4.0",
+    "jsdom": "27.2.0",
+    "oxlint": "^1.96.0",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "3.2.4"
+  }
+}
