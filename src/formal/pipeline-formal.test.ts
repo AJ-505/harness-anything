@@ -162,7 +162,7 @@ test("formal: a 'not needed' answer is recorded with its reason, and nothing is 
   assert.ok((report.tldr ?? []).some((l) => l === "**Design check:** no model needed. A word counter holds no shared state."));
 });
 
-test("formal: a build phase that weakens an approved rule stops the run with exit 27", async () => {
+test("formal: a build phase that weakens an approved rule stops the run with exit 30", async () => {
   const repoDir = await tempGitRepo();
   const model = withFormalReplies([await exampleReply()]);
   const weaken = async () => {
@@ -171,11 +171,11 @@ test("formal: a build phase that weakens an approved rule stops the run with exi
   };
   await assert.rejects(
     runOsaCommand(opts(repoDir), deps(repoDir, { config: formalConfig("auto"), textCall: model.call, drive: { runDispatchFn: dispatcher(repoDir, weaken) as never } })),
-    (err: unknown) => err instanceof FormalRuleChangedError && err.exitCode === 27 && /NoDoubleBooking/.test(err.message),
+    (err: unknown) => err instanceof FormalRuleChangedError && err.exitCode === 30 && /NoDoubleBooking/.test(err.message),
   );
 });
 
-test("formal: a build phase that removes a safety check from the model stops the run with exit 26", async () => {
+test("formal: a build phase that removes a safety check from the model stops the run with exit 29", async () => {
   const repoDir = await tempGitRepo();
   const model = withFormalReplies([await exampleReply()]);
   const unguard = async () => {
@@ -184,11 +184,11 @@ test("formal: a build phase that removes a safety check from the model stops the
   };
   await assert.rejects(
     runOsaCommand(opts(repoDir), deps(repoDir, { config: formalConfig("auto"), textCall: model.call, drive: { runDispatchFn: dispatcher(repoDir, unguard) as never } })),
-    (err: unknown) => err instanceof FormalCheckFailedError && err.exitCode === 26 && /no longer pass/.test(err.message),
+    (err: unknown) => err instanceof FormalCheckFailedError && err.exitCode === 29 && /no longer pass/.test(err.message),
   );
 });
 
-test("formal: a model that never passes stops the run before approval with exit 26", async () => {
+test("formal: a model that never passes stops the run before approval with exit 29", async () => {
   const repoDir = await tempGitRepo();
   const model = withFormalReplies(["I cannot write TLA+."]);
   await assert.rejects(

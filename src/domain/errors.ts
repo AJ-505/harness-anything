@@ -40,6 +40,12 @@ export const ExitCode = {
   PRD_LOCK_VIOLATION: 20,
   /** Intake could not produce a valid TL;DR + baby PRD (provider failure or unparseable output) (OSA WS2). */
   INTAKE_FAILED: 21,
+  /** A phase's test command did not pass for the commit being reviewed or accepted, after at most one fix turn (PHASE_3_SPEC.md, B1b). */
+  TESTS_NOT_PASSED: 26,
+  /** A phase's acceptance criteria are not all mapped to a phase in the next phase spec, after the one corrective reviewer attempt (PHASE_4_SPEC.md, B3). */
+  AC_MAPPING_INCOMPLETE: 27,
+  /** A light run changed a file in a risky area, or outside the paths its intake declared, so the phase is not accepted until the person carries on (PHASE_5_SPEC.md, B2). */
+  LIGHT_RISK_STOP: 28,
   /** The operator chose Cancel at the lock; nothing was dispatched (OSA WS2). Not a fault. */
   LOCK_CANCELLED: 22,
   /** A pipeline stage's own precondition failed (e.g. a spec with zero documentation sources) (OSA WS3). */
@@ -48,8 +54,10 @@ export const ExitCode = {
   APPLICATION_CHECK_FAILED: 24,
   /** The person cancelled a running run (osa_cancel); child processes were stopped and nothing further was started. */
   RUN_CANCELLED: 25,
-  FORMAL_CHECK_FAILED: 26,
-  FORMAL_RULE_CHANGED: 27,
+  /** Harnessify's design check: the design models did not pass (before approval, after a build phase, or at the end). 26 and 27 belong to OSA's test gate and criteria mapping. */
+  FORMAL_CHECK_FAILED: 29,
+  /** Harnessify's design check: a build phase changed an approved design rule. */
+  FORMAL_RULE_CHANGED: 30,
 } as const;
 
 /** The type of a value in {@link ExitCode}. */

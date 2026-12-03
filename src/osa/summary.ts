@@ -32,6 +32,10 @@ export interface RunSummaryInput {
   /** Application-check lines (WS6), if any. */
   readonly applicationNotes?: readonly string[];
   readonly designCheck?: readonly string[];
+  /** One deterministic "Tests:" line per stage (OSA's own result, never model text). Absent for callers that do not report tests. */
+  readonly testLines?: readonly { readonly phase: number; readonly line: string }[];
+  /** True for a run that started before OSA ran test commands: the summary says so plainly and never reports a pass. */
+  readonly testsLegacy?: boolean;
   /** Raw technical problems (paths, error text). Rendered ONLY in a clearly labelled section at the very end. */
   readonly technicalDetail?: readonly string[];
 }
@@ -51,6 +55,11 @@ export function renderRunSummary(i: RunSummaryInput): string {
   if (i.stages.length === 0) L.push("", "_No build stage ran._");
   for (const s of i.stages) {
     L.push("", `### Stage ${String(s.phase)}${s.ok ? "" : " (did not complete)"}`, s.summary.replace(/^## /gm, "#### ").trim());
+  }
+  if (i.testsLegacy === true || (i.testLines !== undefined && i.testLines.length > 0)) {
+    L.push("", "## Tests");
+    if (i.testsLegacy === true) L.push("- Tests unverified: this run started before OSA ran test commands.");
+    for (const t of i.testLines ?? []) L.push(`- Stage ${String(t.phase)}: ${t.line.replace(/^Tests: /, "")}`);
   }
   L.push("", "## Choices made for you");
   const choices = [

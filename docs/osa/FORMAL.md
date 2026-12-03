@@ -29,7 +29,7 @@ With `formal.mode` on, OSA does this after the spec and before you approve it:
    to the spec as a new acceptance criterion: a test must run that order against the real code.
 4. A second AI reviews the model against the spec: does each rule say the same as its criterion, does the model split
    the steps where the real code can be interrupted, and are the limits and the list of omitted things honest.
-5. Steps 1 to 4 repeat up to `formal.rounds` times. If the model still does not pass, the run stops with exit code 26.
+5. Steps 1 to 4 repeat up to `formal.rounds` times. If the model still does not pass, the run stops with exit code 29.
 
 The models are saved in `runs/<id>/spec/formal/` and locked with the spec. The spec gets a `## Design check` section, and
 the approval TL;DR gets a "Design check" line.
@@ -38,7 +38,7 @@ During the build:
 
 - The models are copied into `formal/` in your repository, and the build agents are told the rules and the safety checks.
 - After each phase, if `formal/` changed, OSA checks it again. A phase that changed the text of a rule (or a definition the
-  rule uses) stops the run with exit code 27. A model that no longer passes stops the run with exit code 26.
+  rule uses) stops the run with exit code 30. A model that no longer passes stops the run with exit code 29.
 - If code under a path that a model `describes` changed but the model did not, OSA gives a warning.
 - At the end, the models are checked one more time, and the result goes into the run summary.
 
@@ -99,5 +99,5 @@ broken copy is caught.
 
 ## Exit codes
 
-- `26`: the design models did not pass (before approval, after a build phase, or at the end of the build).
-- `27`: a build phase changed an approved rule.
+- `29`: the design models did not pass (before approval, after a build phase, or at the end of the build).
+- `30`: a build phase changed an approved rule.
