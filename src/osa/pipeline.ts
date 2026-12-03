@@ -377,15 +377,20 @@ const MEASUREMENT_FLUSH_TIMEOUT_WARNING = "OSA could not finish writing this run
 async function closeMeasurements(track: StopTracker): Promise<void> {
   const recorder = track.measurements;
   if (recorder === null) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     for (const stage of MEASUREMENT_STAGES) void recorder.endStage(stage, "stopped");
-    const waited = new Promise<"timed_out">((resolve) => setTimeout(() => resolve("timed_out"), track.flushWaitMs).unref());
+    const waited = new Promise<"timed_out">((resolve) => {
+      timer = setTimeout(() => resolve("timed_out"), track.flushWaitMs);
+    });
     const flushed = recorder.flush().then(() => "flushed" as const);
     const outcome = await Promise.race([flushed, waited]);
     const warnings = track.warnings;
     if (outcome === "timed_out" && warnings !== null && !warnings.some((w) => w.includes("measurement record"))) warnings.push(MEASUREMENT_FLUSH_TIMEOUT_WARNING);
   } catch {
     // Measurements are a side channel: they never change the report or the error the caller sees.
+  } finally {
+    clearTimeout(timer);
   }
 }
 

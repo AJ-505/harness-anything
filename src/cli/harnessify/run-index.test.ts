@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,7 +136,7 @@ test("a run in cwd is found as before, and an unknown id still exits 1", async (
   await fakeRun(elsewhere, "here-run", { final: "completed" });
   const status = await run(elsewhere, ["status", "here-run", "--json"]);
   assert.equal(status.exitCode, 0, status.stderr);
-  assert.equal(resolve((JSON.parse(status.stdout) as { folder: string }).folder), resolve(elsewhere, ".osa", "runs", "here-run"));
+  assert.equal(resolve((JSON.parse(status.stdout) as { folder: string }).folder), await realpath(join(elsewhere, ".osa", "runs", "here-run")));
   for (const verb of ["status", "watch", "resume", "cancel"]) {
     const r = await run(elsewhere, [verb, "no-such-run"]);
     assert.equal(r.exitCode, 1, `${verb}: ${r.stderr}`);
