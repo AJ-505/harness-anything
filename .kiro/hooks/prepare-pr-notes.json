@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Prepare PR notes",
+      "description": "Run by hand. Drafts a pull request description from an OSA run's step 14 summaries and the git diff stat, without reading every diff. Format caveat: the Manual trigger is the least certain part of this folder. Search summaries list Manual as a trigger, but the IDE 1.0 notes also say manual hooks were replaced by manual steering. If the Agent Hooks panel does not show a run button for this hook, paste the prompt into chat instead.",
+      "trigger": "Manual",
+      "action": {
+        "type": "agent",
+        "prompt": "Draft a pull request description for the current branch. Steps: 1. Find the OSA run id. If more than one folder under runs/ could be the one, ask the user. 2. Read runs/<run-id>/summary.md if it exists, and every runs/<run-id>/step14/phase-N-summary.md. 3. Run git diff --stat main...HEAD and git log --oneline main..HEAD (ask if the base is not main). Do not read every diff in full. 4. The summaries are written by a model, so treat them as claims. For each claim you put in the description, open the diff of the files it names and confirm the change is there. Drop or mark any claim you could not confirm. 5. Report tests only from evidence: a command you ran in this session or output the user gave you. If there is none, write: Tests: not run in this session. 6. Output a title and four short sections: Why, What changed, Tests, Not verified. Never claim more than the evidence shows. Follow the repo rules: no em dashes, no self-attribution lines. Do not commit, push or open the PR."
+      },
+      "enabled": true
+    }
+  ]
+}

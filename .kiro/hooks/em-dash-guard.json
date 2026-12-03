@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Em dash guard",
+      "description": "When a .md, .ts or .json file is saved, scan the added lines of the tracked working diff (git diff -U0 HEAD) for the em dash character and print each hit. It reports only: it never edits files and never blocks. New untracked files are not scanned until they are added to git. Format caveat: the v1 schema, the PostFileSave trigger name and the matcher syntax come from search summaries of kiro.dev, and the shell Kiro uses for commands on Windows is unconfirmed (the command avoids shell-specific syntax).",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(md|ts|json)$",
+      "action": {
+        "type": "command",
+        "command": "node -e \"const out=require('child_process').execSync('git diff -U0 HEAD',{encoding:'utf8',maxBuffer:1e8});const hits=out.split(/\\r?\\n/).filter(l=>l.startsWith('+')&&!l.startsWith('+++')&&l.includes('\\u2014'));if(hits.length){console.log('Em dash in added lines, repo rule says none:');for(const l of hits.slice(0,20))console.log(l);process.exitCode=1}else{console.log('No em dashes in the working diff.')}\""
+      },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck on TypeScript save",
+      "description": "When a .ts file under src/ is saved, run the strict typecheck (npm run typecheck, tsc -p tsconfig.json). It does not run the test suite, which is slow: run the targeted test file by hand and npm run check once before a PR. Format caveat: the v1 schema, the PostFileSave trigger name and the matcher being a regex on the file path come from search summaries of kiro.dev and one third-party repo, not from an opened official page. Check in the Agent Hooks panel that this hook is listed and fires.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npm run typecheck"
+      },
+      "timeout": 180,
+      "enabled": true
+    }
+  ]
+}
