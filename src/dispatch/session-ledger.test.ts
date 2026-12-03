@@ -22,7 +22,7 @@ import { repoTemplate } from "../util/repo-template.test.ts";
 import { sha256File } from "../util/hash.ts";
 import { buildTurnsPath, chatLogPath, handoffPath } from "../util/paths.ts";
 import type { PreflightSummary } from "../verify/preflight.ts";
-import { fakeEnv, initRepo, loadScale, STRETCHED_TEST_MS, withoutProcessTreeProbe, writeScript } from "./fake-provider-kit.test.ts";
+import { commitScale, fakeEnv, initRepo, STRETCHED_TEST_MS, withoutProcessTreeProbe, writeScript } from "./fake-provider-kit.test.ts";
 import { runDispatch } from "./run-loop.ts";
 import { readTurnLedger, upsertTurnLedgerEntry } from "./turn-ledger.ts";
 import type { TurnLedgerEntry } from "./turn-ledger.ts";
@@ -396,8 +396,8 @@ test("two phases of one drive append to one ledger, keeping a pre-existing entry
 });
 
 test("a stalled turn leaves its entry stopped with failure_kind stalled and the commits it made", { timeout: STRETCHED_TEST_MS }, async () => {
-  const k = await loadScale({ git: true });
   await withRepo(async (repo, root) => {
+    const k = await commitScale(repo);
     const script = await writeScript(
       root,
       "commit-then-silent.mjs",
@@ -424,7 +424,7 @@ test("a stalled turn leaves its entry stopped with failure_kind stalled and the 
       runProcessFn,
       preflightFn: healthyPreflight,
       sessionIdFn: sequentialIds(),
-      monitorOverride: { stallMs: 400 * k, pollMs: 50, ceilingMs: 12_000 },
+      monitorOverride: { stallMs: Math.max(5_000, 400 * k), pollMs: 50, ceilingMs: 12_000 },
     });
     assert.equal(result.exitCode, ExitCode.TURN_TIMEOUT);
     const entries = await entriesOf(repo, RUN_ID);
