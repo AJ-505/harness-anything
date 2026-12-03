@@ -860,6 +860,7 @@ async function runOsaCommandInner(opts: OsaCommandOptions, deps: OsaDeps, track:
       config,
       textCall,
       events,
+      scheduler,
       ...(processLevel === "light" ? { maxSourcesPerTarget: config.process.light.maxSourcesPerTarget } : {}),
       ...(deps.research ?? {}),
     });
