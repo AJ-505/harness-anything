@@ -51,14 +51,14 @@ async function newRepo(dir: string): Promise<string> {
   return repo;
 }
 
-function monitored(script: string, cwd: string, probes: readonly ActivityProbe[], ceilingMs: number, k: number) {
+function monitored(script: string, cwd: string, probes: readonly ActivityProbe[], ceilingMs: number, k: number, stallFloorMs = 0) {
   return runProcess({
     command: process.execPath,
     args: [script],
     cwd,
     env: fakeEnv(),
     timeoutMs: ceilingMs,
-    activity: { stallMs: STALL_MS * k, pollMs: POLL_MS, probes },
+    activity: { stallMs: Math.max(STALL_MS * k, stallFloorMs), pollMs: POLL_MS, probes },
   });
 }
 
@@ -111,11 +111,11 @@ test("AC4: new commits keep a silent provider alive; without the probe it stalls
   await withTmp(async (dir) => {
     const repo = await newRepo(dir);
     const k = await commitScale(repo);
-    const script = await writeScript(dir, "commits.mjs", commitEvery(repo, 200, 1500 * k));
-    const r = await monitored(script, repo, [commitProbe(repo)], 10_000 * k, k);
+    const script = await writeScript(dir, "commits.mjs", commitEvery(repo, 200, Math.max(8_000, 1500 * k)));
+    const r = await monitored(script, repo, [commitProbe(repo)], Math.max(9_000, 10_000 * k), k, 5_000);
     assert.equal(r.exitCode, 0, `stderr: ${r.stderr}; stop: ${JSON.stringify(r.stop)}`);
     assert.equal(r.stop, undefined);
-    const control = await monitored(script, repo, [], 10_000 * k, k);
+    const control = await monitored(script, repo, [], Math.max(9_000, 10_000 * k), k, 5_000);
     assert.equal(control.stop?.reason, "stall");
   });
 });

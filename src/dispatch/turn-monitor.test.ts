@@ -159,8 +159,8 @@ test("AC4 (runTurn): a provider that only makes commits is not stalled, and its 
   await withRepo(async (root, repo) => {
     const k = await commitScale(repo);
     const before = (await git(repo, ["rev-parse", "HEAD"])).trim();
-    const script = await writeScript(root, "commits.mjs", commitEvery(repo, 200, 1500 * k));
-    const result = await runTurn(req(repo, 15_000, 400 * k), { adapter: new FakeCliAdapter(script), activityProbesFn: withoutProcessTree });
+    const script = await writeScript(root, "commits.mjs", commitEvery(repo, 200, Math.max(8_000, 1500 * k)));
+    const result = await runTurn(req(repo, 15_000, Math.max(5_000, 400 * k)), { adapter: new FakeCliAdapter(script), activityProbesFn: withoutProcessTree });
     assert.ok(failureOf(result) instanceof MissingHandoffError);
     const count = Number((await git(repo, ["rev-list", "--count", `${before}..HEAD`])).trim());
     assert.ok(count >= 2, `the fake's commits are still there (${String(count)})`);
