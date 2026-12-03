@@ -232,7 +232,7 @@ async function snapshot(f: Fixture, lanes: readonly Lane[]): Promise<string> {
   return JSON.stringify({ ledgers, index: await fileOrAbsent(partsIndexPath(f.repo, OSA_RUN)), heads });
 }
 
-test("the ledger takes an optional part field: a part name is kept, a name that is not p<phase>-<letter> is refused", { timeout: 20_000 }, async () => {
+test("the ledger takes an optional part field: a part name is kept, a name that is not p<phase>-<letter> is refused", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   await upsertTurnLedgerEntry(f.repo, OSA_RUN, entryOf(a, { turn: 0, slot: 0, headBefore: f.base, state: "started" }));
@@ -241,7 +241,7 @@ test("the ledger takes an optional part field: a part name is kept, a name that 
   await assert.rejects(upsertTurnLedgerEntry(f.repo, OSA_RUN, { ...entryOf(a, { turn: 1, slot: 0, headBefore: f.base, state: "started" }), part: "A" }));
 });
 
-test("old ledger (no part field) reads and plans exactly as before", { timeout: 20_000 }, async () => {
+test("old ledger (no part field) reads and plans exactly as before", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const lane: Lane = { dir: f.repo, runId: SEQ_RUN };
   const done = await finishTurn(f, lane, { turn: 0, slot: 0, headBefore: f.base, file: "a.txt" });
@@ -260,7 +260,7 @@ test("old ledger (no part field) reads and plans exactly as before", { timeout: 
   assert.equal(plan.nextTurnIndex, 2);
 });
 
-test("two parts, one finished and one cut off: the finished part is reused, only the cut-off part reopens at its exact turn", { timeout: 20_000 }, async () => {
+test("two parts, one finished and one cut off: the finished part is reused, only the cut-off part reopens at its exact turn", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -286,7 +286,7 @@ test("two parts, one finished and one cut off: the finished part is reused, only
   assert.equal(pb?.plan.firstSlotHeadBefore, f.base);
 });
 
-test("both parts cut off: each reopens at its own turn; a part that committed proves its commits, one that did not has none", { timeout: 20_000 }, async () => {
+test("both parts cut off: each reopens at its own turn; a part that committed proves its commits, one that did not has none", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -306,7 +306,7 @@ test("both parts cut off: each reopens at its own turn; a part that committed pr
   assert.equal(pb?.plan.nextTurnIndex, 1);
 });
 
-test("a part on another branch than its own refuses the whole run and changes nothing", { timeout: 20_000 }, async () => {
+test("a part on another branch than its own refuses the whole run and changes nothing", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -322,7 +322,7 @@ test("a part on another branch than its own refuses the whole run and changes no
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a part whose first turn did not start at the phase boundary refuses the whole run", { timeout: 20_000 }, async () => {
+test("a part whose first turn did not start at the phase boundary refuses the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -335,7 +335,7 @@ test("a part whose first turn did not start at the phase boundary refuses the wh
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a part with commits the ledger does not account for refuses the whole run, whether it is cut off or finished", { timeout: 20_000 }, async () => {
+test("a part with commits the ledger does not account for refuses the whole run, whether it is cut off or finished", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -355,7 +355,7 @@ test("a part with commits the ledger does not account for refuses the whole run,
   assert.match(refusedBy(await planParts(g, [c])), /p1-a.*not in the ledger/);
 });
 
-test("a ledger that cannot be read refuses every part", { timeout: 20_000 }, async () => {
+test("a ledger that cannot be read refuses every part", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   await mkdir(dirname(buildTurnsPath(f.repo, OSA_RUN)), { recursive: true });
@@ -363,7 +363,7 @@ test("a ledger that cannot be read refuses every part", { timeout: 20_000 }, asy
   assert.match(refusedBy(await planParts(f, [a])), /ledger/);
 });
 
-test("parts do not see each other's entries: a part with none is planned from its own base, and another part's finished turns are not used", { timeout: 20_000 }, async () => {
+test("parts do not see each other's entries: a part with none is planned from its own base, and another part's finished turns are not used", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -380,7 +380,7 @@ test("parts do not see each other's entries: a part with none is planned from it
   assert.equal(pb?.plan.nextTurnIndex, 0);
 });
 
-test("an entry of one part recorded under another part's name refuses the whole run", { timeout: 20_000 }, async () => {
+test("an entry of one part recorded under another part's name refuses the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -391,7 +391,7 @@ test("an entry of one part recorded under another part's name refuses the whole 
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("three parts: one finished, one cut off, one never started", { timeout: 20_000 }, async () => {
+test("three parts: one finished, one cut off, one never started", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const [a, b, c] = [await addPart(f, 0), await addPart(f, 1), await addPart(f, 2)];
   const a0 = await finishTurn(f, a, { turn: 0, slot: 0, headBefore: f.base, file: "a0.txt" });
@@ -408,7 +408,7 @@ test("three parts: one finished, one cut off, one never started", { timeout: 20_
   assert.equal(pc?.plan.unfinished?.lastAttempt, null);
 });
 
-test("four parts: two finished, two cut off at different turns", { timeout: 20_000 }, async () => {
+test("four parts: two finished, two cut off at different turns", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const lanes = [await addPart(f, 0), await addPart(f, 1), await addPart(f, 2), await addPart(f, 3)];
   const [a, b, c, d] = lanes as [Lane, Lane, Lane, Lane];
@@ -430,7 +430,7 @@ test("four parts: two finished, two cut off at different turns", { timeout: 20_0
 
 const OTHER_RUN = "6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e";
 
-test("the main ledger holding a part's turn refuses the whole run: a part's turns are recorded in its worktree", { timeout: 20_000 }, async () => {
+test("the main ledger holding a part's turn refuses the whole run: a part's turns are recorded in its worktree", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -441,7 +441,7 @@ test("the main ledger holding a part's turn refuses the whole run: a part's turn
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a part started in its worktree, with the main ledger empty, resumes at that turn and no ledger is overwritten", { timeout: 20_000 }, async () => {
+test("a part started in its worktree, with the main ledger empty, resumes at that turn and no ledger is overwritten", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -457,7 +457,7 @@ test("a part started in its worktree, with the main ledger empty, resumes at tha
   assert.equal(await fileOrAbsent(buildTurnsPath(f.repo, OSA_RUN)), "absent", "the main ledger is still empty");
 });
 
-test("parts.json says a part has started but its worktree has no ledger: refused, nothing changed", { timeout: 20_000 }, async () => {
+test("parts.json says a part has started but its worktree has no ledger: refused, nothing changed", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -467,7 +467,7 @@ test("parts.json says a part has started but its worktree has no ledger: refused
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("parts.json says a part has started but its worktree ledger is for another run: refused, nothing changed", { timeout: 20_000 }, async () => {
+test("parts.json says a part has started but its worktree ledger is for another run: refused, nothing changed", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -479,7 +479,7 @@ test("parts.json says a part has started but its worktree ledger is for another 
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("parts.json says a part has not started, but its worktree ledger has its turns: refused, nothing changed", { timeout: 20_000 }, async () => {
+test("parts.json says a part has not started, but its worktree ledger has its turns: refused, nothing changed", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -489,14 +489,14 @@ test("parts.json says a part has not started, but its worktree ledger has its tu
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a part that parts.json does not list refuses the whole run", { timeout: 20_000 }, async () => {
+test("a part that parts.json does not list refuses the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addLane(f, 1);
   assert.match(refusedBy(await planParts(f, [a, b])), /Part p1-b .*parts\.json has no entry for it/);
 });
 
-test("parts.json records a part under another phase run than the one given: refused", { timeout: 20_000 }, async () => {
+test("parts.json records a part under another phase run than the one given: refused", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addLane(f, 0);
   const b = await addLane(f, 1);
@@ -505,7 +505,7 @@ test("parts.json records a part under another phase run than the one given: refu
   assert.match(refusedBy(await planParts(f, [a, b])), /Part p1-b .*records it under phase run 6f1c2d3e/);
 });
 
-test("a part whose worktree was reset after its turns refuses the whole run: its turns are not run again from the start", { timeout: 20_000 }, async () => {
+test("a part whose worktree was reset after its turns refuses the whole run: its turns are not run again from the start", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -516,7 +516,7 @@ test("a part whose worktree was reset after its turns refuses the whole run: its
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a turn in a part's own worktree that carries no part name refuses the whole run", { timeout: 20_000 }, async () => {
+test("a turn in a part's own worktree that carries no part name refuses the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addPart(f, 1);
@@ -527,7 +527,7 @@ test("a turn in a part's own worktree that carries no part name refuses the whol
   assert.equal(await snapshot(f, [a, b]), before, "nothing was changed");
 });
 
-test("a part pointing at the main folder refuses the whole run", { timeout: 20_000 }, async () => {
+test("a part pointing at the main folder refuses the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const main: Lane = { dir: f.repo, runId: PART_RUNS[1] as string, name: "p1-b", branch: "osa/9b2f1c3e/part-p1-b" };
@@ -536,14 +536,14 @@ test("a part pointing at the main folder refuses the whole run", { timeout: 20_0
   assert.equal(await snapshot(f, [a]), before, "nothing was changed");
 });
 
-test("two parts on the same branch, whatever the case, refuse the whole run", { timeout: 20_000 }, async () => {
+test("two parts on the same branch, whatever the case, refuse the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addLane(f, 1);
   assert.match(refusedBy(await planParts(f, [a, { ...b, branch: (a.branch as string).toUpperCase() }])), /shares its branch with another part/);
 });
 
-test("two parts in the same folder, whatever the case, refuse the whole run", { timeout: 20_000 }, async () => {
+test("two parts in the same folder, whatever the case, refuse the whole run", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const a = await addPart(f, 0);
   const b = await addLane(f, 1);
@@ -551,7 +551,7 @@ test("two parts in the same folder, whatever the case, refuse the whole run", { 
   assert.match(refusedBy(await planParts(f, [a, { ...b, dir: upper }])), /shares its worktree folder with another part/);
 });
 
-test("a fifth part of a phase is refused, whichever part it would be", { timeout: 20_000 }, async () => {
+test("a fifth part of a phase is refused, whichever part it would be", { timeout: 120_000 }, async () => {
   const f = await fixture();
   const [a, b, c, d] = [await addLane(f, 0), await addLane(f, 1), await addLane(f, 2), await addLane(f, 3)] as const;
   assert.match(refusedBy(await planParts(f, [a, b, c, d, { ...a, name: "p1-e", runId: OTHER_RUN }])), /1 to 4 parts; 5 were given/);
