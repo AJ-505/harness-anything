@@ -1,7 +1,6 @@
 # Contributing to Harness Anything
 
-This repository is private and the code is proprietary. Do not copy it to a public place. Contributions are by
-invitation only.
+Harness Anything is open source under the MIT license (see `LICENSE`). Issues and pull requests are welcome.
 
 ## Building and testing locally
 

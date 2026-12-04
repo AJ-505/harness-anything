@@ -32,7 +32,7 @@ One power bundles MCP tools + steering + skills + memory; inside, the harness it
 - [x] Kiro usage evidence recorded: install, activation, tool listing, and a live `doctor` call. This proves the power loads; it is not a full build demo.
 - [ ] **New Projects Only.** The official submission period runs from 2026-10-30 to 2026-12-04. This repository's first commit is 2026-11-28, inside that period, but the base harness is imported from OSA v0.5.0 (2026-10-24), before it. The rules allow standard frameworks, libraries and starter templates, and require disclosure of any other pre-existing code. Whether this import qualifies is an owner decision and must be stated plainly in the submission.
 - [ ] **Disclosure of pre-existing code.** The base harness is imported from OSA v0.5.0 (MIT). `PRIOR_WORK.md` and `README.md` say exactly what was imported and where new work starts. Repeat this disclosure in the Devpost entry.
-- [ ] **Public GitHub repo with an open source license visible in the About section.** This repo is currently private and `UNLICENSED`. Publishing and relicensing are owner decisions; nothing in this PR changes licensing.
+- [x] **Public GitHub repo with an open source license visible in the About section.** MIT, see `LICENSE`.
 - [ ] **App URL.** A power has no hosted application. Decide what URL to submit: the repository URL, or a small demo project built by the power.
 - [ ] **Demo video, 3 minutes or less, on YouTube.** Show install, activation, and a build driven by Kiro.
 - [ ] **Write-up on Kiro usage.** Explain what Kiro did (activation, steering, plan and spec confirmations, tool calls), not only what the harness did.
