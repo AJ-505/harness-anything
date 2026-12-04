@@ -1,0 +1,114 @@
+{
+ "prompt": "Build ORBIT: a 3D product configurator web app for a premium 75% mechanical keyboard.\n\n- Static site: index.html plus ES modules, Three.js loaded from a CDN import map, no build step. It must deploy to Vercel as-is.\n- A real-time 3D keyboard built procedurally in Three.js: case, plate, keycaps with legends, knob. Orbit controls, soft shadows, studio lighting.\n- Options: case colour (4), keycap theme (4), switch type (3). The price updates live.\n- Typing on the physical keyboard presses the matching 3D key with an animation.\n- The full configuration lives in the URL, so a link can be shared.\n- An add-to-cart drawer with a summary.\n- Fully keyboard accessible, works on mobile, honours prefers-reduced-motion.\n- Unit tests with node --test for pricing and URL state (npm test).",
+ "raw": {
+  "url": "https://orbit-without-harnessify.vercel.app/",
+  "meta": "one claude -p session · 23 min · $1.24"
+ },
+ "hx": {
+  "url": "hx-status.html",
+  "meta": "light process · run ca51b10c · in progress"
+ },
+ "scores": [
+  {
+   "item": "Static site, no build step, deploys to Vercel as-is",
+   "raw": true,
+   "rawNote": "Deployed unchanged",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "Procedural 3D keyboard: case, plate, legends, knob",
+   "raw": true,
+   "rawNote": "All present",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "4 case colours, 4 keycap themes, 3 switches, live price",
+   "raw": true,
+   "rawNote": "$189 → $209 on Ember",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "Configuration lives in the URL",
+   "raw": true,
+   "rawNote": "?case=ember&caps=carbon&switch=linear",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "Add-to-cart drawer with summary",
+   "raw": true,
+   "rawNote": "Focus moves into the drawer",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "The 3D product is visible on a laptop screen",
+   "raw": false,
+   "rawNote": "Canvas is 1,566 px tall in an 800 px window. The keyboard sits at the bottom edge.",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "Works on mobile",
+   "raw": "part",
+   "rawNote": "The 7 view buttons wrap into a blob over the keyboard",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "Honours prefers-reduced-motion",
+   "raw": true,
+   "rawNote": "Media query present",
+   "hx": null,
+   "hxNote": "Build in progress"
+  },
+  {
+   "item": "The agent reports its own state truthfully",
+   "raw": false,
+   "rawNote": "Final message: \"two subagents are still working\". The session then ended and stopped them.",
+   "hx": null,
+   "hxNote": "Build in progress"
+  }
+ ],
+ "stages": [
+  {
+   "name": "Plan",
+   "who": "claude-code",
+   "text": "Turns the prompt into a baby PRD with tagged assumptions, then locks it with a hash."
+  },
+  {
+   "name": "Classify",
+   "who": "engine",
+   "text": "Picks the full process: a risky area, a risky assumption, more than 10 acceptance criteria."
+  },
+  {
+   "name": "Research swarm",
+   "who": "claude-code",
+   "text": "Isolated researchers read the Three.js, import map, Vercel and accessibility docs. 20+ cited results."
+  },
+  {
+   "name": "Cross-check",
+   "who": "codex-cli",
+   "text": "A second vendor re-reads every research claim and marks what it cannot confirm."
+  },
+  {
+   "name": "Spec",
+   "who": "claude-code",
+   "text": "Phased spec, acceptance criteria mapped to phases, risky assumptions listed."
+  },
+  {
+   "name": "The one gate",
+   "who": "you",
+   "text": "You accept or correct each risky assumption. The spec hash is pinned.",
+   "gate": true
+  },
+  {
+   "name": "Build, review, pre-mortem",
+   "who": "codex + claude",
+   "text": "Two seats build each phase, an independent reviewer checks it, the test suite gates it, and a pre-mortem tries to break it."
+  }
+ ]
+}

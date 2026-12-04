@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Harnessify run, live</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+body{margin:0;height:100vh;background:radial-gradient(120% 90% at 80% 0,#0f2a22,#07080a 60%);color:#eceae4;font-family:Geist,sans-serif;display:grid;grid-template-columns:1fr 1fr;gap:48px;padding:64px;box-sizing:border-box}
+h1{font-size:64px;letter-spacing:-.05em;font-weight:500;line-height:.95;margin:0}
+h1 em{font-family:"Instrument Serif",serif;color:#7cf2c4}
+p{color:#9ea1a8;font-size:18px;line-height:1.5}
+.k{font-family:"Geist Mono";font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#7cf2c4}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}
+li{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font-size:18px}
+li span{font-family:"Geist Mono";font-size:13px;color:#8b8d93}
+li.done span{color:#7cf2c4} li.now{border-color:#7cf2c4;box-shadow:0 0 0 1px #7cf2c4,0 0 40px rgba(124,242,196,.25)} li.now span{color:#fff}
+li.now span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7cf2c4;margin-right:8px;animation:p 1s infinite}
+@keyframes p{50%{opacity:.2}}
+.big{font-size:88px;font-weight:500;letter-spacing:-.05em;margin-top:28px}
+.big small{font-size:18px;color:#8b8d93;letter-spacing:0;margin-left:8px}
+</style></head><body>
+<div><div class="k">Harnessify · live run</div><h1 style="margin-top:22px">Still <em>working.</em></h1>
+<p id="lede">Harnessify does not ship until research, the spec, the gate, the build, the review and the pre-mortem are done. This panel follows the real run.</p>
+<div class="big" id="n">0<small>research results</small></div></div>
+<ol id="list"></ol>
+<script type="module">
+const s = await fetch("status.json", { cache: "no-store" }).then(r => r.json());
+document.getElementById("n").innerHTML = `${s.research}<small>cited research results</small>`;
+document.getElementById("list").innerHTML = s.stages.map(x => `<li class="${x.state}">${x.name}<span>${x.state === "done" ? "done" : x.state === "now" ? "running" : "queued"}</span></li>`).join("");
+</script>
+</body></html>

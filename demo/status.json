@@ -1,0 +1,1 @@
+{"research": 8, "stages": [{"name": "Plan and lock", "state": "done"}, {"name": "Research swarm", "state": "done"}, {"name": "Cross-check", "state": "now"}, {"name": "Spec", "state": "todo"}, {"name": "The one gate", "state": "todo"}, {"name": "Build", "state": "todo"}, {"name": "Review and pre-mortem", "state": "todo"}]}

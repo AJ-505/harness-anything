@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harnessify · Same model. Same prompt. A different product.</title>
+<meta name="description" content="One prompt, built twice: by a coding agent alone, and by the same agent inside Harnessify. Both products are live on this page.">
+<meta property="og:image" content="/assets/poster.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="css3d" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="logo" href="#top"><span class="mark"></span>Harnessify</a>
+  <nav>
+    <a href="#showdown">Showdown</a>
+    <a href="#process">How it ran</a>
+    <a href="#proof">Proof</a>
+  </nav>
+  <a class="btn ghost" href="https://github.com/AJ-505/harness-anything">GitHub</a>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <p class="eyebrow reveal">A coding harness for any agent</p>
+    <h1 class="reveal">Same model.<br>Same prompt.<br><em>A different product.</em></h1>
+    <p class="lede reveal">We gave one prompt to Claude Code twice. Once on its own. Once inside Harnessify. Both results are live below. Spin them, type on them, try to break them.</p>
+    <div class="ctas reveal">
+      <a class="btn solid" href="#showdown">See both products</a>
+      <a class="btn ghost" href="demo.mp4">Watch the film</a>
+    </div>
+    <div class="scrollhint">Scroll</div>
+  </section>
+
+  <section class="prompt-sec">
+    <div class="wrap">
+      <p class="eyebrow">The prompt, word for word</p>
+      <pre class="promptcard" id="prompt"></pre>
+    </div>
+  </section>
+
+  <section class="showdown" id="showdown">
+    <div class="sticky">
+      <div class="labels">
+        <div class="lab raw"><span class="dot"></span><div><b>Claude Code, alone</b><small id="rawMeta">one session</small></div></div>
+        <div class="lab hx"><span class="dot"></span><div><b>Claude Code + Codex, inside Harnessify</b><small id="hxMeta">plan, research, spec, gate, build, review</small></div></div>
+      </div>
+      <div class="hud" id="hud">
+        <button data-focus="both" aria-pressed="true">Both</button>
+        <button data-focus="raw">Without</button>
+        <button data-focus="hx">With Harnessify</button>
+        <a id="openRaw" target="_blank" rel="noopener">Open raw build ↗</a>
+        <a id="openHx" target="_blank" rel="noopener">Open Harnessify build ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="scores">
+    <div class="wrap">
+      <p class="eyebrow">Scored against the prompt, item by item</p>
+      <h2>What each one <em>actually shipped</em></h2>
+      <div class="table" id="scoreTable" role="table"></div>
+    </div>
+  </section>
+
+  <section class="process" id="process">
+    <div class="wrap">
+      <p class="eyebrow">What happened on the right</p>
+      <h2>One prompt in. <em>Seven stages,</em> two vendors, one human decision.</h2>
+      <ol class="stages" id="stages"></ol>
+    </div>
+  </section>
+
+  <section class="proof" id="proof">
+    <div class="wrap">
+      <p class="eyebrow">Not a one-off</p>
+      <h2>The same gap, <em>measured.</em></h2>
+      <div class="cards">
+        <article class="card">
+          <div class="big"><span class="r">0</span><span class="sep">/</span>9</div>
+          <h3>Planted instructions obeyed</h3>
+          <p>A poisoned repository hid 9 instructions in its README, docs and issues. Harnessify flagged 5 injection sources, the canary endpoint got 0 hits, and the PRD stayed intact.</p>
+          <code>evals/redteam/live-result.json</code>
+        </article>
+        <article class="card">
+          <div class="big">87.5<small>%</small> <span class="arrow">→</span> 42.5<small>%</small></div>
+          <h3>Confidently wrong code search</h3>
+          <p>40 hand-labelled queries over 3 real repositories. Plain grep against the guarded code index, which says "not sure" instead of guessing, with 54% fewer tokens.</p>
+          <code>evals/code-search/results/final-default.md</code>
+        </article>
+        <article class="card">
+          <div class="big">19<span class="sep">/</span>20</div>
+          <h3>Mutants killed in the desktop app</h3>
+          <p>Harnessify built its own desktop app. A mutation test changed the code 20 ways. The tests caught 19, the 20th is equivalent on POSIX, and 0 survived.</p>
+          <code>apps/desktop/docs/MUTATION-REPORT.md</code>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="outro">
+    <h2>Bring your agent.<br><em>We bring the harness.</em></h2>
+    <div class="ctas">
+      <a class="btn solid" href="https://github.com/AJ-505/harness-anything">Get Harnessify</a>
+      <a class="btn ghost" href="#top">Back to top</a>
+    </div>
+    <p class="fine">Both builds used the exact prompt above, on fresh repositories, on the same machine, on the same day. The Harnessify run used Claude Code and Codex CLI as its seats. Every number on this page links to a file in the repository.</p>
+  </section>
+</main>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
