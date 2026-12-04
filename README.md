@@ -14,7 +14,8 @@ Harnessify with Claude Code and Codex CLI as its seats. Both results float side 
 
 - **Without Harnessify:** [orbit-without-harnessify.vercel.app](https://orbit-without-harnessify.vercel.app). One
   `claude -p` session, 23 minutes, $1.24. Each claim is checked against the prompt, item by item, on the page.
-- **With Harnessify:** the panel follows the real run (plan, research, cross-check, spec, gate, build, review) live.
+- **With Harnessify:** the right screen shows what the harness enforces and measures: a hash-locked PRD, cited
+  research, a cross-check, one human gate, and review by a different model.
 
 The page also shows measured results from this repository: 0 of 9 planted instructions obeyed, confidently wrong code
 search down from 87.5% to 42.5%, and 19 of 20 mutants killed in the desktop app. The page source is in [demo/](demo/).

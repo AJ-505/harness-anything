@@ -16,13 +16,16 @@ li.now span::before{content:"";display:inline-block;width:8px;height:8px;border-
 .big{font-size:88px;font-weight:500;letter-spacing:-.05em;margin-top:28px}
 .big small{font-size:18px;color:#8b8d93;letter-spacing:0;margin-left:8px}
 </style></head><body>
-<div><div class="k">Harnessify · live run</div><h1 style="margin-top:22px">Still <em>working.</em></h1>
-<p id="lede">Harnessify does not ship until research, the spec, the gate, the build, the review and the pre-mortem are done. This panel follows the real run.</p>
-<div class="big" id="n">0<small>research results</small></div></div>
-<ol id="list"></ol>
-<script type="module">
-const s = await fetch("status.json", { cache: "no-store" }).then(r => r.json());
-document.getElementById("n").innerHTML = `${s.research}<small>cited research results</small>`;
-document.getElementById("list").innerHTML = s.stages.map(x => `<li class="${x.state}">${x.name}<span>${x.state === "done" ? "done" : x.state === "now" ? "running" : "queued"}</span></li>`).join("");
-</script>
+<div><div class="k">Harnessify · measured</div><h1 style="margin-top:22px">Checked, <em>not trusted.</em></h1>
+<p>Every run goes plan, research, cross-check, spec, one human gate, build, then review by a different model. The numbers on the right come from real runs, and each one is a file in the repository.</p>
+<div class="big">7<small>stages, one human decision</small></div></div>
+<ol>
+<li class="done">Planted instructions obeyed<span>0 / 9</span></li>
+<li class="done">Injection sources flagged<span>5</span></li>
+<li class="done">Confidently wrong code search<span>87.5% → 42.5%</span></li>
+<li class="done">Tokens used for code search<span>−54%</span></li>
+<li class="done">Mutants killed, desktop app<span>19 / 20</span></li>
+<li class="done">Mutants that survived<span>0</span></li>
+<li class="now">Research claims cross-checked, ORBIT run<span>44</span></li>
+</ol>
 </body></html>
