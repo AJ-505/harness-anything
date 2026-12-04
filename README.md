@@ -3,6 +3,22 @@
 A good coding harness out of the box, plus an optional layer that adapts it to how you work, assembled from the best
 pieces already out there, and runnable on any agent.
 
+## See it
+
+[![Harnessify: same model, same prompt, a different product](demo/assets/poster.png)](https://harnessify-demo.vercel.app/demo.mp4)
+
+**[Watch the film](https://harnessify-demo.vercel.app/demo.mp4)** or **[open the live 3D showdown](https://harnessify-demo.vercel.app)**.
+
+We gave one prompt (a 3D keyboard configurator called ORBIT) to Claude Code twice. Once on its own, once inside
+Harnessify with Claude Code and Codex CLI as its seats. Both results float side by side in a 3D scene, and both are live:
+
+- **Without Harnessify:** [orbit-without-harnessify.vercel.app](https://orbit-without-harnessify.vercel.app). One
+  `claude -p` session, 23 minutes, $1.24. Each claim is checked against the prompt, item by item, on the page.
+- **With Harnessify:** the panel follows the real run (plan, research, cross-check, spec, gate, build, review) live.
+
+The page also shows measured results from this repository: 0 of 9 planted instructions obeyed, confidently wrong code
+search down from 87.5% to 42.5%, and 19 of 20 mutants killed in the desktop app. The page source is in [demo/](demo/).
+
 ## Status
 
 Early. Read this table before assuming a feature exists.
