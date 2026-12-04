@@ -6,71 +6,71 @@
  },
  "hx": {
   "url": "hx-status.html",
-  "meta": "light process · run ca51b10c · in progress"
+  "meta": "plan · research · cross-check · spec · gate · build · independent review"
  },
  "scores": [
   {
    "item": "Static site, no build step, deploys to Vercel as-is",
    "raw": true,
    "rawNote": "Deployed unchanged",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "Locked into the PRD with a SHA-256 hash, checked at every stage"
   },
   {
    "item": "Procedural 3D keyboard: case, plate, legends, knob",
    "raw": true,
    "rawNote": "All present",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "Researched first: 6 cited research items, 18 sources"
   },
   {
    "item": "4 case colours, 4 keycap themes, 3 switches, live price",
    "raw": true,
    "rawNote": "$189 → $209 on Ember",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "Pricing is a pure module with unit tests written from the spec"
   },
   {
    "item": "Configuration lives in the URL",
    "raw": true,
    "rawNote": "?case=ember&caps=carbon&switch=linear",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "URL state is specified per field: trim, lower-case, fallback, never throws"
   },
   {
    "item": "Add-to-cart drawer with summary",
    "raw": true,
    "rawNote": "Focus moves into the drawer",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "An acceptance criterion in the spec, checked by the reviewer"
   },
   {
    "item": "The 3D product is visible on a laptop screen",
    "raw": false,
    "rawNote": "Canvas is 1,566 px tall in an 800 px window. The keyboard sits at the bottom edge.",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "A second model reviews every acceptance criterion, not the author"
   },
   {
    "item": "Works on mobile",
    "raw": "part",
    "rawNote": "The 7 view buttons wrap into a blob over the keyboard",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "An acceptance criterion in the spec, checked by the reviewer"
   },
   {
    "item": "Honours prefers-reduced-motion",
    "raw": true,
    "rawNote": "Media query present",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": "guard",
+   "hxNote": "An acceptance criterion in the spec, checked by the reviewer"
   },
   {
    "item": "The agent reports its own state truthfully",
    "raw": false,
    "rawNote": "Final message: \"two subagents are still working\". The session then ended and stopped them.",
-   "hx": null,
-   "hxNote": "Build in progress"
+   "hx": true,
+   "hxNote": "The reviewer writes BUILD_COMPLETE.md and marks unmet criteria NOT COMPLETE, by name"
   }
  ],
  "stages": [

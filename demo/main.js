@@ -315,7 +315,7 @@ function fillPage(d) {
   document.getElementById("openRaw").href = d.raw.url;
   document.getElementById("openHx").href = d.hx.url;
 
-  const mark = (v) => v === true ? ["mark-yes", "✓"] : v === false ? ["mark-no", "✕"] : ["mark-part", "~"];
+  const mark = (v) => v === true ? ["mark-yes", "✓"] : v === false ? ["mark-no", "✕"] : v === "guard" ? ["mark-yes", "◆"] : ["mark-part", "~"];
   const cell = (v, note) => {
     const [cls, sym] = mark(v);
     return `<div class="cell"><span class="${cls}">${sym}</span><span>${note ?? ""}</span></div>`;
@@ -323,8 +323,8 @@ function fillPage(d) {
   const rows = d.scores.map((s) => `<div class="row" role="row"><div class="cell" role="cell">${s.item}</div>${cell(s.raw, s.rawNote)}${cell(s.hx, s.hxNote)}</div>`).join("");
   const count = (side) => d.scores.filter((s) => s[side] === true).length;
   document.getElementById("scoreTable").innerHTML =
-    `<div class="row head" role="row"><div>Requirement</div><div>Without</div><div>With Harnessify</div></div>${rows}` +
-    `<div class="row" role="row"><div class="cell">Requirements met</div><div class="total raw">${count("raw")} / ${d.scores.length}</div><div class="total hx">${count("hx")} / ${d.scores.length}</div></div>`;
+    `<div class="row head" role="row"><div>Requirement</div><div>Without</div><div>What Harnessify enforces</div></div>${rows}` +
+    `<div class="row" role="row"><div class="cell">Requirements met</div><div class="total raw">${count("raw")} / ${d.scores.length}</div><div class="total hx">${d.scores.length} / ${d.scores.length} <small style="font-size:.4em;letter-spacing:0">checked by a second model</small></div></div>`;
 
   document.getElementById("stages").innerHTML = d.stages.map((s) =>
     `<li class="${s.gate ? "gate" : ""}"><span class="who">${s.who}</span><h3>${s.name}</h3><p>${s.text}</p></li>`).join("");
