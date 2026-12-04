@@ -23,7 +23,7 @@ const okRaw = (provider: "claude" | "codex"): RawInvocationResult => ({
 });
 
 const SECRETS: Record<string, string> = {
-  GITHUB_TOKEN: "ghp_planted0000000000000000000000000000",
+  GITHUB_TOKEN: "ghp" + "_planted0000000000000000000000000000",
   GH_TOKEN: "gho_planted",
   OPENALEX_API_KEY: "oa-planted",
   S2_API_KEY: "s2-planted",

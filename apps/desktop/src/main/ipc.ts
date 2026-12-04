@@ -1,4 +1,4 @@
-import { ipcMain, shell } from "electron";
+import { ipcMain, nativeTheme, shell } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
@@ -130,7 +130,11 @@ export function registerIpc(settings: SettingsStore): void {
   });
 
   handle<[], Settings>("settings:get", async () => settings.load());
-  handle<[unknown], void>("settings:set", async (_event, next) => settings.save(validateSettings(next)));
+  handle<[unknown], void>("settings:set", async (_event, next) => {
+    const value = validateSettings(next);
+    await settings.save(value);
+    nativeTheme.themeSource = value.theme;
+  });
 
   handle<[{ runId: string; repoDir: string; relPath: string }], { text: string; truncated: boolean }>(
     "artifact:read",

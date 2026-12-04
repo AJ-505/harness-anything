@@ -28,25 +28,25 @@ The test suite covers:
 
 ## Renderer verification
 
-The renderer was built and served from `dist-renderer` on `127.0.0.1:8790`. It was loaded in
-headless Chrome, not Electron, to avoid the memory cost of a live Electron process.
+The renderer runs in the live Electron window, started with `--remote-debugging-port=9222`.
+Captures and checks go through the DevTools Protocol, using `scripts/capture.mjs`.
 
-Screens captured at 1440 px wide (headless Chrome) plus the live Electron window:
+Live proofs on 4 Dec 2026:
 
-- `docs/screens/run-detail.png`: run list, stage rail, gate card, timeline, evidence rail.
-- `docs/screens/gate.png`: full gate page, four risky assumptions, disabled approve, non-goals.
-- `docs/screens/providers.png`: provider table, terms, capabilities, Kiro consent, disabled list,
-  and the demo-data banner.
-- `docs/screens/electron-live.png`: the live Electron window at 1920 px, captured through the
-  DevTools Protocol from the running app.
+- Early gate click: Open gate was pressed 245 to 271 ms after reload. The approval dialog stayed
+  open in every sample over 3 seconds.
+- Light theme: chosen in Settings from Dark. The `dark` class was removed, the choice survived a
+  reload, and Dark restored the original look.
+- Renderer console: zero errors or warnings in a 10 second window after reload.
 
-DOM check: the approve button has `disabled=""` while assumptions are unresolved.
+The screens in `docs/screens` are from the earlier design. The T3-copy captures are over the
+400 KB limit and are not committed.
 
 ## What was not verified
 
 - Live Electron 44.10.1 was launched from the built bundle. The 45 binary download stalled, so
   44.10.1 is the verified runtime. The window loaded `app://bundle/index.html` and rendered the
-  run detail.
+  thread view.
 - No real engine spawn, no real ACP or SDK session, no provider login.
 - No packaging, signing, notarization or updater. No installer was built.
 - No macOS or Windows run. The UI was rendered in Linux Chrome.
@@ -66,6 +66,8 @@ DOM check: the approve button has `disabled=""` while assumptions are unresolved
 | Run detail offered "Approve as written" | Removed; only the gate can approve; guardrail test |
 | Kiro consent did not expire on a terms change | Consent stores `termsVersion`; guardrail test |
 | Provider demo data looked live | Demo banner on the provider page |
+| An early Open gate click was lost during load | Gate cleared only when the run id changes; `gate-selection.test.ts` |
+| An inline boot script was blocked by the CSP | Theme boot is an external file; `renderer-guards.test.ts` |
 
 ## Commands for a reviewer
 
@@ -76,4 +78,4 @@ npm run verify
 node scripts/mutation-test.mjs
 ```
 
-Open `docs/screens/run-detail.png`, `docs/screens/gate.png` and `docs/screens/providers.png`.
+The live proofs are listed in the renderer verification section above.

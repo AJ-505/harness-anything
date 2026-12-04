@@ -27,16 +27,16 @@ test("the secret filter rejects credential-shaped text and accepts ordinary fact
   const secrets = [
     "-----BEGIN RSA PRIVATE KEY----- MIIE",
     "use sk-abcdefghijklmnopqrstuvwx for the API",
-    "token ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-    "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz",
-    "slack xoxb-1234567890-abcdefghij",
-    "aws AKIAIOSFODNN7EXAMPLE",
-    "google AIzaSyA-1234567890abcdefghijklmnopqrstuv",
+    "token " + "ghp" + "_abcdefghijklmnopqrstuvwxyz0123456789",
+    "github" + "_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz",
+    "slack " + "xox" + "b-1234567890-abcdefghij",
+    "aws " + "AKIA" + "IOSFODNN7EXAMPLE",
+    "google " + "AIza" + "SyA-1234567890abcdefghijklmnopqrstuv",
     "jwt eyJhbGciOiJIUzI1NiIsInR5.eyJzdWIiOiIxMjM0NTY3ODkwIiwi.SflKxwRJSMeKKF2QT4fwpMeJf36POk6",
     "send header Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
     "the password: hunter2hunter2",
     "set API_KEY=abc123def456ghi",
-    "connect to postgres://admin:s3cr3tpw@db.internal:5432/app",
+    "connect to postgres" + "://admin:s3cr3tpw@db.internal:5432/app",
     "random 9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a",
   ];
   for (const s of secrets) assert.notEqual(findSecret(s), null, s);

@@ -1,0 +1,61 @@
+import {
+  deriveProjectIdentity,
+  graphemeCount,
+  projectIconColorClassName,
+  type ProjectIconColor,
+} from "../../lib/projectIdentity";
+import { cn } from "~/lib/utils";
+
+function ProjectMonogram({
+  text,
+  color,
+  className,
+}: {
+  readonly text: string;
+  readonly color: ProjectIconColor;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("inline-flex size-4 shrink-0 items-center justify-center", className)}
+    >
+      <svg
+        viewBox="0 0 16 16"
+        className={cn(
+          "size-full overflow-hidden rounded-[25%] font-mono select-none",
+          projectIconColorClassName(color),
+        )}
+        style={{
+          backgroundColor: "color-mix(in srgb, currentColor 14%, transparent)",
+        }}
+      >
+        <text
+          x="8"
+          y="10.8"
+          textAnchor="middle"
+          fill="currentColor"
+          className="font-mono"
+          fontSize="8.25"
+          fontWeight="700"
+          textLength={graphemeCount(text) === 1 ? 6 : 12}
+          lengthAdjust="spacingAndGlyphs"
+          textRendering="geometricPrecision"
+        >
+          {text}
+        </text>
+      </svg>
+    </span>
+  );
+}
+
+export function ProjectFavicon({
+  projectName,
+  className,
+}: {
+  readonly projectName: string;
+  readonly className?: string | undefined;
+}) {
+  const identity = deriveProjectIdentity(projectName);
+  return <ProjectMonogram text={identity.monogram} color={identity.color} className={className} />;
+}

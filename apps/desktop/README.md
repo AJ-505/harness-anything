@@ -6,14 +6,15 @@ binary download stalled on the build machine. It is usable as a demo and as the 
 
 ## What works
 
-- Run library with `Needs you`, `Running`, `Recent`, status shapes, keyboard navigation.
-- Run detail with an eight-stage rail, structured timeline, evidence rail, cost and seats.
-- Approval gate as a full page. Approve stays disabled until every risky assumption is
+- Sidebar with search, card rows for each run, and Working and Settled shelves.
+- Thread view with a header, a structured timeline and a docked details panel.
+- Approval gate as a dialog. Approve stays disabled until every risky assumption is
   accepted or corrected and the "Not covered" section is opened. The spec hash is shown and
   checked. Reject requires a reason.
-- Providers table with transport, auth, terms, capabilities, consent state and last check.
-- Kiro consent sheet with the exact pricing FAQ quote and a one-time acknowledgement.
-- Settings page with engine path, theme, notifications, update check and privacy statement.
+- Providers panel with transport, auth, terms, capabilities, consent state and last check.
+- Kiro consent dialog with the exact pricing FAQ quote and a one-time acknowledgement.
+- Settings with engine path, theme (Dark, Light or System, applied at once and kept after a
+  reload), notifications, update check and privacy statement.
 - Command palette (`Cmd/Ctrl+K`).
 - Demo data for four runs: gate, running, completed and failed.
 
@@ -26,7 +27,7 @@ binary download stalled on the build machine. It is usable as a demo and as the 
 | Thread title | The run title from the PRD or report |
 | Thread status | OSA run status: needs you, running, done, failed |
 | Composer | Starts a new OSA run |
-| Right panel | Evidence: changes, tests, review, cost |
+| Details panel | Evidence: changes, tests, review, cost |
 | Approval dialog | The OSA gate |
 | Provider settings | The agent registry and Kiro consent |
 
@@ -41,9 +42,8 @@ The PR and terminal controls are not wired in this slice.
 - No packaging, signing or updater. `electron-builder` is not installed.
 - No live ACP or SDK transport. The engine is the intended ACP client; the app only observes
   and commands it.
-- Live Electron 44.10.1 was launched and the window rendered the app. The 45 binary download
-  stalled, so 44.10.1 is the verified runtime. Renderer screenshots also come from headless
-  Chrome against the built bundle.
+- Renderer screenshots come from the live Electron window over the DevTools port, not from a
+  headless browser.
 
 ## Commands
 
@@ -60,12 +60,17 @@ node scripts/mutation-test.mjs
 
 `npm start` launches Electron. Do not run it on a low-memory machine.
 
+To capture the live window, start Electron with `./node_modules/.bin/electron --remote-debugging-port=9222 .`
+and run `node scripts/capture.mjs --out shot.png --width 1020 --height 579 --scale 1.8`. Add
+`--theme dark` or `--theme light` to force a theme. Without it, the app's own theme is used.
+Add `--eval "<js>"` to print a value from the page.
+
 ## Visual direction
 
-The UI copies the T3 Code desktop shell: near-black canvas, compact 13px type, a project and
-thread sidebar with search, a single-line thread header, a blue primary action, and a composer
-docked under the thread. OSA runs take the place of T3 threads. T3 Connect, analytics and the
-hosted services are not included.
+The renderer copies the T3 Code UI literally. It uses T3's stack: Tailwind v4, Base UI and
+lucide. Tokens and primitives are copied from T3 into `src/renderer/index.css` and
+`src/renderer/components/ui`. OSA runs take the place of T3 threads. T3 Connect, analytics and
+the hosted services are not included.
 
 ## Architecture
 
@@ -102,4 +107,7 @@ and does not add a dependency.
 
 Append `?view=gate` or `?view=providers` to the renderer URL to open those screens directly.
 
-![Electron live](docs/screens/electron-live.png)
+The screenshot below is from the earlier design, before the T3 copy. Captures of the current UI
+are not committed yet, because each one is over the 400 KB limit for `docs/screens`.
+
+![Earlier design, live Electron](docs/screens/electron-live.png)

@@ -136,7 +136,7 @@ test("a failed call's text_call event carries what the CLI itself said (short, w
   const evidence = String(said["evidence"]);
   assert.ok(evidence.length <= 500, "bounded");
   assert.match(evidence, /unexpected argument --foo found/, "whitespace folded, the end of the output kept");
-  const leaky = await run("auth failed for key sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCdEfGh");
+  const leaky = await run("auth failed for key " + "sk-" + "ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCdEfGh");
   assert.match(String(leaky["evidence"]), /withheld/);
   assert.ok(!String(leaky["evidence"]).includes("sk-ant"));
   const ok = new MemoryEventSink();

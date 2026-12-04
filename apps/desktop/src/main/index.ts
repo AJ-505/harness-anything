@@ -1,8 +1,15 @@
-import { app, BrowserWindow, protocol } from "electron";
+import { app, BrowserWindow, nativeTheme, protocol } from "electron";
 import { join } from "node:path";
 import { SettingsStore } from "./settings";
 import { registerIpc } from "./ipc";
 import { registerAppProtocol } from "./protocol";
+import {
+  MAIN_WINDOW_SIZE,
+  MIN_MAIN_WINDOW_SIZE,
+  titleBarOptions,
+  titleBarOverlay,
+  windowBackgroundColor,
+} from "./window-appearance";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -13,15 +20,24 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 
+function syncWindowAppearance(window: BrowserWindow): void {
+  if (window.isDestroyed()) return;
+  window.setBackgroundColor(windowBackgroundColor(nativeTheme.shouldUseDarkColors));
+  if (process.platform !== "darwin") {
+    window.setTitleBarOverlay(titleBarOverlay(nativeTheme.shouldUseDarkColors));
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 640,
-    backgroundColor: "#0E0F0C",
+    width: MAIN_WINDOW_SIZE.width,
+    height: MAIN_WINDOW_SIZE.height,
+    minWidth: MIN_MAIN_WINDOW_SIZE.width,
+    minHeight: MIN_MAIN_WINDOW_SIZE.height,
+    backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors),
     show: false,
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    autoHideMenuBar: true,
+    ...titleBarOptions(process.platform, nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -49,11 +65,15 @@ function createWindow(): void {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   app.setAppUserModelId("com.harnessify.desktop");
   const rendererRoot = join(__dirname, "../../dist-renderer");
   registerAppProtocol(rendererRoot);
   const settings = new SettingsStore(app.getPath("userData"));
+  nativeTheme.themeSource = (await settings.load()).theme;
+  nativeTheme.on("updated", () => {
+    if (mainWindow) syncWindowAppearance(mainWindow);
+  });
   registerIpc(settings);
   createWindow();
 

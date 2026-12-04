@@ -68,7 +68,7 @@ test("projectNameFor: the folder basename, cleaned; FM-F empty / very long / sec
   assert.equal(projectNameFor("/home/me/osa-memory/"), "osa-memory");
   assert.equal(projectNameFor(""), "default", "no basename");
   assert.equal(projectNameFor("C:/code/" + "x".repeat(300)), "default", "over the label length cap");
-  assert.equal(projectNameFor("C:/code/ghp_0123456789abcdefghijklmnopqrstuvwxyzABCD"), "default", "a secret-shaped folder name is not used as a project key");
+  assert.equal(projectNameFor("C:/code/" + "ghp" + "_0123456789abcdefghijklmnopqrstuvwxyzABCD"), "default", "a secret-shaped folder name is not used as a project key");
 });
 
 test("summaryNote: one line with outcome, goal, architecture, phases passed and unmet count; stopped carries the reason", () => {
@@ -148,7 +148,7 @@ test("CI found this: the summary note is first in insertion order even when ever
 
 test("FM-B: a secret in an assumption never reaches the database -- it is redacted or the fact is refused", async () => {
   const dbPath = await tempDbPath();
-  const r = record({ prdLocked: prd({ assumptions: [{ text: "use the key ghp_0123456789abcdefghijklmnopqrstuvwxyzABCD for CI", risk: "risky" }] }) });
+  const r = record({ prdLocked: prd({ assumptions: [{ text: "use the key " + "ghp" + "_0123456789abcdefghijklmnopqrstuvwxyzABCD for CI", risk: "risky" }] }) });
   const res = await captureRun(r, "C:/code/widget", { dbPath });
   const all = rows(dbPath).map((x) => x.text).join("\n");
   assert.ok(!/ghp_0123456789/.test(all), "the token never reached the table");

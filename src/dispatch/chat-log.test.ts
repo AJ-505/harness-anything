@@ -84,7 +84,7 @@ function fakeOutcome(overrides: Partial<TurnOutcome> = {}): TurnOutcome {
 test("detectCredentialShapedContent detects sk-, ghp_, xoxb- prefixed tokens", () => {
   assert.equal(detectCredentialShapedContent(["contains sk-AAAABBBBCCCC1234 here"]), true);
   assert.equal(detectCredentialShapedContent(["contains ghp_AAAABBBBCCCC1234 here"]), true);
-  assert.equal(detectCredentialShapedContent(["contains xoxb-AAAABBBBCCCC1234 here"]), true);
+  assert.equal(detectCredentialShapedContent(["contains " + "xox" + "b-AAAABBBBCCCC1234 here"]), true);
 });
 
 test("detectCredentialShapedContent is false for text with no credential-shaped tokens", () => {

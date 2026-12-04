@@ -62,9 +62,13 @@ describe("structural guardrails", () => {
   });
 
   it("keeps approval on the gate page only", async () => {
-    const detail = await readFile(join(SRC, "renderer/components/RunDetail.tsx"), "utf8");
-    expect(detail).not.toContain("onApprove");
-    expect(detail).not.toContain("Approve as written");
+    const chat = await sourceFiles(join(SRC, "renderer/components/chat"));
+    const offenders: string[] = [];
+    for (const file of chat) {
+      const text = await readFile(file, "utf8");
+      if (text.includes("onApprove") || text.includes("Approve as written")) offenders.push(relative(SRC, file));
+    }
+    expect(offenders).toEqual([]);
   });
 
   it("expires Kiro consent when the terms version changes", () => {
@@ -117,5 +121,93 @@ describe("gate invariant", () => {
   it("refuses a second approval", () => {
     const g = makeGate([{ index: 1, text: "one", tag: "risky" }], [], true);
     expect(canApprove(g, [1], [])).toBe(false);
+  });
+});
+
+const SCREENS = join(SRC, "renderer/components/screens");
+const KIRO_QUOTE_SOURCE = "'\"Use through third-party automation harnesses (such as OpenClaw) that route requests outside of Kiro\\'s native interfaces is not permitted.\"'";
+
+async function screenText(name: string): Promise<string> {
+  return readFile(join(SCREENS, name), "utf8");
+}
+
+describe("screen copy guardrails", () => {
+  it("keeps the gate blocker strings", async () => {
+    const gate = await screenText("GateDialog.tsx");
+    const blockers = [
+      "The spec hash on screen is not 64 lowercase hex characters. Reload the gate before approving.",
+      "A correction is still open. Save or cancel it.",
+      "Open the Not covered section.",
+      "risky assumption",
+      "still",
+      "a decision.",
+    ];
+    for (const blocker of blockers) expect(gate).toContain(blocker);
+  });
+
+  it("keeps the gate approval and rejection guards", async () => {
+    const gate = await screenText("GateDialog.tsx");
+    expect(gate).toContain("const SPEC_HASH = /^[0-9a-f]{64}$/;");
+    expect(gate).toContain("if (!canApprove) return;");
+    expect(gate).toContain("disabled={!canApprove}");
+    expect(gate).toContain("if (note.length === 0) return;");
+    expect(gate).toContain("disabled={rejectReason.trim().length === 0}");
+    expect(gate).toContain("A reason is required.");
+    expect(gate).toContain("Reject run");
+  });
+
+  it("keeps the Kiro quote byte-identical and gates Enable Kiro on the checkbox", async () => {
+    const dialog = await screenText("KiroConsentDialog.tsx");
+    const quote = dialog.match(/KIRO_QUOTE =\s*('[^\n]*');/)?.[1];
+    expect(quote).toBe(KIRO_QUOTE_SOURCE);
+    expect(quote).toContain("OpenClaw");
+    expect(dialog).toContain("Enable Kiro");
+    expect(dialog).toContain("disabled={!confirmed}");
+    expect(dialog).toContain("I have confirmed that my Kiro plan permits this.");
+  });
+
+  it("keeps the provider demo banner and the Amp note", async () => {
+    const panel = await screenText("ProvidersPanel.tsx");
+    const copy = [
+      "Demo data. Provider versions and auth states are fixtures, not live checks. The engine doctor is the source of truth.",
+      "Amp is not shipped in this build. Only a community ACP wrapper exists, so there is no vendor transport to run.",
+    ];
+    for (const line of copy) expect(panel).toContain(line);
+  });
+
+  it("keeps the settings copy and theme values", async () => {
+    const settings = await screenText("SettingsScreen.tsx");
+    const copy = [
+      "Leave empty to use the bundled engine, then PATH",
+      "The app never runs the Windows .cmd shim. It runs Node with the CLI entry.",
+      "Dark is the default. The signal color is reserved for live state and the primary action.",
+      "Desktop notification when a run ends or needs approval",
+      "Check for updates on launch",
+      "Notifications never include prompt text or model output.",
+      "Provider CLIs and the engine have their own network and telemetry behaviour, which the app does not control.",
+    ];
+    for (const line of copy) expect(settings).toContain(line);
+    expect(settings).toContain('const THEMES: Settings["theme"][] = ["dark", "light", "system"];');
+    expect(settings).toContain("if (isTheme(value)) onSaveSettings({ ...settings, theme: value });");
+  });
+
+  it("never turns telemetry on from a screen", async () => {
+    const files = await sourceFiles(SCREENS);
+    const offenders: string[] = [];
+    for (const file of files) {
+      const text = await readFile(file, "utf8");
+      if (/telemetry:\s*true/.test(text)) offenders.push(relative(SRC, file));
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps comments out of the screens", async () => {
+    const files = await sourceFiles(SCREENS);
+    const offenders: string[] = [];
+    for (const file of files) {
+      const text = await readFile(file, "utf8");
+      if (/\/\/|\/\*|\{\/\*/.test(text)) offenders.push(relative(SRC, file));
+    }
+    expect(offenders).toEqual([]);
   });
 });
