@@ -1,8 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { deriveStatus, loadRun, scanRuns } from "../src/main/runs/run-store";
 
 const NOW = Date.parse("2026-01-01T12:00:00.000Z");
@@ -95,7 +94,78 @@ describe("deriveStatus", () => {
   });
 });
 
-const repoDir = fileURLToPath(new URL("./fixtures/runs/sample-repo", import.meta.url));
+let repoDir: string;
+
+const event = (runId: string, at: string, name: string, data: Record<string, unknown> = {}): string =>
+  JSON.stringify({ schema_version: 1, at, run_id: runId, event: name, data });
+
+beforeAll(async () => {
+  repoDir = await mkdtemp(join(tmpdir(), "runs-fixture-"));
+  const state = join(repoDir, ".osa", "runs");
+  const human = join(repoDir, "runs");
+
+  await mkdir(join(state, "run-awaiting"), { recursive: true });
+  await writeFile(
+    join(state, "run-awaiting", "events.jsonl"),
+    `${event("run-awaiting", "2999-01-02T00:00:00.000Z", "gate.ready")}\n`,
+  );
+  await writeFile(
+    join(state, "run-awaiting", "gate.json"),
+    JSON.stringify({ runId: "run-awaiting", specSha256: "a".repeat(64), policy: "workspace" }),
+  );
+  await writeFile(
+    join(state, "run-awaiting", "progress.json"),
+    JSON.stringify({
+      stage: "gate",
+      seats: [
+        { role: "spec", provider: "codex-cli", model: "gpt-5" },
+        { role: "plan", provider: "claude-code" },
+      ],
+    }),
+  );
+  await mkdir(join(human, "run-awaiting"), { recursive: true });
+  await writeFile(join(human, "run-awaiting", "baby-prd.md"), "# Awaiting Run Title\n");
+
+  await mkdir(join(state, "run-running"), { recursive: true });
+  await writeFile(
+    join(state, "run-running", "events.jsonl"),
+    `${event("run-running", "2999-01-01T00:00:00.000Z", "run.started")}\n${event("run-running", "2999-01-03T00:00:00.000Z", "build.started")}\n`,
+  );
+  await writeFile(
+    join(state, "run-running", "progress.json"),
+    JSON.stringify({ stage: "build", seats: [{ role: "build", provider: "opencode-cli", model: "glm-5.3" }] }),
+  );
+
+  await mkdir(join(state, "run-failed"), { recursive: true });
+  await writeFile(join(state, "run-failed", "events.jsonl"), `${event("run-failed", "2999-01-01T00:00:00.000Z", "run.failed")}\n`);
+  await writeFile(
+    join(state, "run-failed", "report.json"),
+    JSON.stringify({
+      status: "failed",
+      title: "Broken build",
+      branch: "feat/broken",
+      costUsd: 1.25,
+      tokens: 1234,
+      verification: { tests: "failed", typecheck: "passed", reviewVerdict: "rejected" },
+      seats: [{ role: "build", provider: "claude-code", model: "opus" }],
+    }),
+  );
+
+  await mkdir(join(state, "run-completed"), { recursive: true });
+  await writeFile(join(state, "run-completed", "events.jsonl"), `${event("run-completed", "2999-01-01T00:00:00.000Z", "run.finished")}\n`);
+  await writeFile(
+    join(state, "run-completed", "report.json"),
+    JSON.stringify({
+      status: "completed",
+      title: "Finished work",
+      verification: { tests: "passed", typecheck: "passed", reviewVerdict: "not recorded" },
+    }),
+  );
+});
+
+afterAll(async () => {
+  await rm(repoDir, { recursive: true, force: true });
+});
 
 describe("scanRuns", () => {
   it("returns every run in attention order", async () => {

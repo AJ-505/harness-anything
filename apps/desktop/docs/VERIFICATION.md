@@ -31,18 +31,22 @@ The test suite covers:
 The renderer was built and served from `dist-renderer` on `127.0.0.1:8790`. It was loaded in
 headless Chrome, not Electron, to avoid the memory cost of a live Electron process.
 
-Screens captured at 1440 px wide:
+Screens captured at 1440 px wide (headless Chrome) plus the live Electron window:
 
 - `docs/screens/run-detail.png`: run list, stage rail, gate card, timeline, evidence rail.
 - `docs/screens/gate.png`: full gate page, four risky assumptions, disabled approve, non-goals.
 - `docs/screens/providers.png`: provider table, terms, capabilities, Kiro consent, disabled list,
   and the demo-data banner.
+- `docs/screens/electron-live.png`: the live Electron window at 1920 px, captured through the
+  DevTools Protocol from the running app.
 
 DOM check: the approve button has `disabled=""` while assumptions are unresolved.
 
 ## What was not verified
 
-- No live Electron process. The main process is compiled, but it was not launched.
+- Live Electron 44.10.1 was launched from the built bundle. The 45 binary download stalled, so
+  44.10.1 is the verified runtime. The window loaded `app://bundle/index.html` and rendered the
+  run detail.
 - No real engine spawn, no real ACP or SDK session, no provider login.
 - No packaging, signing, notarization or updater. No installer was built.
 - No macOS or Windows run. The UI was rendered in Linux Chrome.

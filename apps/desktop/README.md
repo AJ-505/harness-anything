@@ -1,7 +1,8 @@
 # Harnessify Desktop
 
 A native-feeling Electron control room for Harnessify runs. This is a vertical slice built
-in the 3 December 2026 build window. It is usable as a demo and as the base for the full app.
+in the 3 December 2026 build window. It is pinned to Electron 44.10.1 for this build; the 45
+binary download stalled on the build machine. It is usable as a demo and as the base for the full app.
 
 ## What works
 
@@ -24,8 +25,9 @@ in the 3 December 2026 build window. It is usable as a demo and as the base for 
 - No packaging, signing or updater. `electron-builder` is not installed.
 - No live ACP or SDK transport. The engine is the intended ACP client; the app only observes
   and commands it.
-- No live Electron verification was run on this 7 GB machine. Renderer verification used
-  headless Chrome against the built bundle.
+- Live Electron 44.10.1 was launched and the window rendered the app. The 45 binary download
+  stalled, so 44.10.1 is the verified runtime. Renderer screenshots also come from headless
+  Chrome against the built bundle.
 
 ## Commands
 
@@ -41,6 +43,12 @@ node scripts/mutation-test.mjs
 ```
 
 `npm start` launches Electron. Do not run it on a low-memory machine.
+
+## Visual direction
+
+The UI follows the Fable 5.2 "Engram" direction from whichai.dev: deep navy, large white
+grotesk type, a lime signal, and stages drawn as a connected node track. It does not use the
+editorial serif style from the Fable 5.1 pages.
 
 ## Architecture
 
@@ -76,3 +84,5 @@ and does not add a dependency.
 ## Demo views
 
 Append `?view=gate` or `?view=providers` to the renderer URL to open those screens directly.
+
+![Electron live](docs/screens/electron-live.png)

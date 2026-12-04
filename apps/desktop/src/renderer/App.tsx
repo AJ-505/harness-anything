@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApproveRequest, GateView, ProviderId, ProviderView, RunDetail, RunSummary, Settings } from "../shared/types";
 import { demoDetails, demoProviders, demoRuns } from "../shared/demo";
 import { RunList } from "./components/RunList";
@@ -24,6 +24,7 @@ export function App(): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(demoRuns[0]?.id ?? null);
   const [detail, setDetail] = useState<RunDetail | null>(demoDetails[demoRuns[0]?.id ?? ""] ?? null);
   const initialView = new URLSearchParams(window.location.search).get("view");
+  const keepInitialGate = useRef(initialView === "gate");
   const [gate, setGate] = useState<GateView | null>(
     initialView === "gate" ? (demoDetails[demoRuns[0]?.id ?? ""]?.gate ?? null) : null,
   );
@@ -80,7 +81,7 @@ export function App(): React.JSX.Element {
       .openRun(run.id, run.repoDir)
       .then((next) => {
         setDetail(next);
-        setGate(next.gate);
+        if (!keepInitialGate.current) setGate(null);
         setView("runs");
         return undefined;
       })
@@ -175,7 +176,7 @@ export function App(): React.JSX.Element {
     const demo = demoDetails[id] ?? null;
     if (demo) {
       setDetail(demo);
-      setGate(demo.gate);
+      setGate(null);
     }
     setView("runs");
   }
