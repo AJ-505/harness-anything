@@ -17,6 +17,22 @@ binary download stalled on the build machine. It is usable as a demo and as the 
 - Command palette (`Cmd/Ctrl+K`).
 - Demo data for four runs: gate, running, completed and failed.
 
+## T3 mapping
+
+| T3 Code | This app |
+|---|---|
+| Project | A repository folder under `apps/desktop` data |
+| Thread | An OSA run |
+| Thread title | The run title from the PRD or report |
+| Thread status | OSA run status: needs you, running, done, failed |
+| Composer | Starts a new OSA run |
+| Right panel | Evidence: changes, tests, review, cost |
+| Approval dialog | The OSA gate |
+| Provider settings | The agent registry and Kiro consent |
+
+T3 Connect, analytics, hosted teams, hosted billing and the marketing site are not included.
+The PR and terminal controls are not wired in this slice.
+
 ## What is stubbed
 
 - `run:start` creates a demo run in memory. It does not spawn the CLI yet.
@@ -46,9 +62,10 @@ node scripts/mutation-test.mjs
 
 ## Visual direction
 
-The UI follows the Fable 5.2 "Engram" direction from whichai.dev: deep navy, large white
-grotesk type, a lime signal, and stages drawn as a connected node track. It does not use the
-editorial serif style from the Fable 5.1 pages.
+The UI copies the T3 Code desktop shell: near-black canvas, compact 13px type, a project and
+thread sidebar with search, a single-line thread header, a blue primary action, and a composer
+docked under the thread. OSA runs take the place of T3 threads. T3 Connect, analytics and the
+hosted services are not included.
 
 ## Architecture
 

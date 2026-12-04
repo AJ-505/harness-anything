@@ -7,7 +7,6 @@ import { Timeline } from "./Timeline";
 
 interface RunDetailProps {
   run: RunDetailData;
-  onBack(): void;
   onOpenGate(): void;
   onCancel(): void;
 }
@@ -29,7 +28,7 @@ function gateTitle(gate: GateView): string {
   return "Changes were requested at the gate";
 }
 
-export function RunDetail({ run, onBack, onOpenGate, onCancel }: RunDetailProps) {
+export function RunDetail({ run, onOpenGate, onCancel }: RunDetailProps) {
   const live = run.status === "running" || run.status === "awaiting_approval";
   const now = useNow(live);
   const elapsedEnd = live ? new Date(now).toISOString() : run.lastEventAt ?? run.startedAt;
@@ -43,10 +42,6 @@ export function RunDetail({ run, onBack, onOpenGate, onCancel }: RunDetailProps)
     <article className="run-detail" aria-labelledby="run-detail-title">
       <header className="run-head">
         <div>
-          <button type="button" className="link" onClick={onBack}>
-            <span aria-hidden="true">←</span> All runs
-          </button>
-          <h1 id="run-detail-title">{run.title}</h1>
           <div className="run-sub">
             <StatusBadge status={run.status} />
             <span>

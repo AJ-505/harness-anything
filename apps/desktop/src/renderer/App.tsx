@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ApproveRequest, GateView, ProviderId, ProviderView, RunDetail, RunSummary, Settings } from "../shared/types";
+import type { GateView, ProviderId, ProviderView, RunDetail, RunSummary, Settings } from "../shared/types";
 import { demoDetails, demoProviders, demoRuns } from "../shared/demo";
 import { RunList } from "./components/RunList";
 import { RunDetail as RunDetailView } from "./components/RunDetail";
@@ -7,6 +7,7 @@ import { Gate } from "./components/Gate";
 import { Providers } from "./components/Providers";
 import { SettingsView } from "./components/Settings";
 import { CommandPalette } from "./components/CommandPalette";
+import { repoName } from "./components/StageRail";
 
 type View = "runs" | "provider" | "settings";
 
@@ -18,6 +19,19 @@ const FALLBACK_SETTINGS: Settings = {
   updateCheck: false,
   telemetry: false,
 };
+
+function Icon({ name, size = 15 }: { name: "search" | "plus" | "left" | "right" | "panel" | "command" | "settings" | "send" | "branch"; size?: number }) {
+  const common = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "search") return <svg {...common}><circle cx="6.5" cy="6.5" r="4.25" /><path d="m9.8 9.8 3.3 3.3" /></svg>;
+  if (name === "plus") return <svg {...common}><path d="M8 3v10M3 8h10" /></svg>;
+  if (name === "left") return <svg {...common}><path d="m9.5 3.5-4.5 4.5 4.5 4.5" /></svg>;
+  if (name === "right") return <svg {...common}><path d="m6.5 3.5 4.5 4.5-4.5 4.5" /></svg>;
+  if (name === "panel") return <svg {...common}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M10 3v10" /></svg>;
+  if (name === "command") return <svg {...common}><path d="M6 3a2 2 0 1 0 0 4h4a2 2 0 1 0 0-4v10a2 2 0 1 0 0-4H6a2 2 0 1 0 0 4" /></svg>;
+  if (name === "settings") return <svg {...common}><path d="M3 4h10M3 8h10M3 12h10" /><circle cx="6" cy="4" r="1.3" fill="currentColor" stroke="none" /><circle cx="10" cy="8" r="1.3" fill="currentColor" stroke="none" /><circle cx="7" cy="12" r="1.3" fill="currentColor" stroke="none" /></svg>;
+  if (name === "send") return <svg {...common}><path d="M8 13V3M4 7l4-4 4 4" /></svg>;
+  return <svg {...common}><path d="M5 3v4a3 3 0 0 0 6 0V3" /><path d="M8 10v3" /></svg>;
+}
 
 export function App(): React.JSX.Element {
   const [runs, setRuns] = useState<RunSummary[]>(demoRuns);
@@ -34,6 +48,8 @@ export function App(): React.JSX.Element {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
 
   useEffect(() => {
     const desktop = window.desktop;
@@ -93,8 +109,16 @@ export function App(): React.JSX.Element {
 
   const selected = detail ?? (selectedId ? demoDetails[selectedId] ?? null : null);
   const needsYou = useMemo(() => runs.filter((run) => run.needsAttention).length, [runs]);
+  const filteredRuns = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return runs;
+    return runs.filter((run) => run.title.toLowerCase().includes(q) || repoName(run.repoDir).toLowerCase().includes(q));
+  }, [runs, query]);
 
-  async function startRun(): Promise<void> {
+  const project = selected ? repoName(selected.repoDir) : "Runs";
+
+  async function startRun(text?: string): Promise<void> {
+    const prompt = (text ?? draft).trim() || "Start a new Harnessify run";
     setBusy(true);
     try {
       const desktop = window.desktop;
@@ -104,7 +128,7 @@ export function App(): React.JSX.Element {
       }
       const result = await desktop.startRun({
         repoDir: "/demo/acme-dashboard",
-        prompt: "Add a CSV export to the reports page",
+        prompt,
         files: [],
         level: "full",
         policy: "workspace",
@@ -112,6 +136,7 @@ export function App(): React.JSX.Element {
         unattended: false,
       });
       setToast(`Run ${result.runId} started.`);
+      setDraft("");
       const next = await desktop.listRuns("");
       setRuns(next.length > 0 ? next : runs);
     } catch (error) {
@@ -121,14 +146,14 @@ export function App(): React.JSX.Element {
     }
   }
 
-  async function approve(request: ApproveRequest): Promise<void> {
+  async function approveRequest(request: import("../shared/types").ApproveRequest): Promise<void> {
     setBusy(true);
     try {
       const desktop = window.desktop;
       if (desktop) await desktop.approve(request);
       setGate((current) => {
         if (!current) return current;
-        const next = {
+        const next: GateView = {
           ...current,
           decided: {
             at: new Date().toISOString(),
@@ -137,8 +162,8 @@ export function App(): React.JSX.Element {
             accepted: request.accepted,
             corrected: request.corrected,
           },
-        } as GateView;
-        setDetail((detailState) => (detailState ? { ...detailState, gate: next } : detailState));
+        };
+        setDetail((state) => (state ? { ...state, gate: next } : state));
         return next;
       });
       setToast(request.decision === "approve" ? "Build approved. The run continues." : "Decision recorded.");
@@ -173,76 +198,75 @@ export function App(): React.JSX.Element {
 
   function openRun(id: string): void {
     setSelectedId(id);
-    const demo = demoDetails[id] ?? null;
-    if (demo) {
+    if (!window.desktop) {
+      const demo = demoDetails[id] ?? null;
       setDetail(demo);
       setGate(null);
     }
     setView("runs");
   }
 
-  function openGate(): void {
-    if (gate) setView("runs");
-  }
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          <div>
-            <div className="brand-name">HARNESSIFY</div>
-            <div className="brand-sub">control room</div>
+        <div className="sidebar-head">
+          <div className="brand">
+            <span className="brand-mark">H</span>
+            <span className="brand-name">Harnessify</span>
+          </div>
+          <div className="history-buttons" aria-hidden="true">
+            <button className="icon-button" aria-label="Back"><Icon name="left" size={13} /></button>
+            <button className="icon-button" aria-label="Forward"><Icon name="right" size={13} /></button>
           </div>
         </div>
 
-        <nav className="nav" aria-label="Main">
-          <button className={view === "runs" ? "nav-item active" : "nav-item"} onClick={() => setView("runs")}>
-            <span>Runs</span>
-            <span className="nav-count">{runs.length}</span>
+        <div className="sidebar-search">
+          <Icon name="search" size={14} />
+          <input
+            aria-label="Search runs"
+            placeholder="Search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {needsYou > 0 ? <span className="search-count">{needsYou}</span> : null}
+          <button className="icon-button" aria-label="New run" onClick={() => void startRun("")}>
+            <Icon name="plus" size={15} />
           </button>
-          <button className="nav-item" onClick={() => setView("runs")}>
-            <span>Needs you</span>
-            <span className="nav-count accent">{needsYou}</span>
-          </button>
-          <button className={view === "provider" ? "nav-item active" : "nav-item"} onClick={() => setView("provider")}>
-            <span>Providers</span>
-          </button>
-          <button className={view === "settings" ? "nav-item active" : "nav-item"} onClick={() => setView("settings")}>
-            <span>Settings</span>
-          </button>
-        </nav>
+        </div>
 
-        <div className="sidebar-rule" />
-        <RunList runs={runs} selectedId={selectedId} onSelect={openRun} onNewRun={() => void startRun()} />
+        <RunList runs={filteredRuns} selectedId={selectedId} onSelect={openRun} onNewRun={() => void startRun("")} />
 
         <div className="sidebar-foot">
-          <div className="engine-dot" />
-          <span>demo engine</span>
-          <button className="link" onClick={() => setPaletteOpen(true)}>
-            Cmd K
+          <button className={view === "provider" ? "foot-button active" : "foot-button"} onClick={() => setView("provider")}>
+            <Icon name="branch" size={13} /> Providers
+          </button>
+          <button className={view === "settings" ? "foot-button active" : "foot-button"} onClick={() => setView("settings")}>
+            <Icon name="settings" size={13} /> Settings
+          </button>
+          <button className="foot-button" onClick={() => setPaletteOpen(true)}>
+            <Icon name="command" size={13} /> Cmd K
           </button>
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
-          <div className="crumbs">
-            <span>acme / dashboard</span>
+          <div className="thread-crumbs">
+            <span className="project-avatar">{project.slice(0, 2).toUpperCase()}</span>
+            <span className="project-name">{project}</span>
             <span className="crumb-sep">/</span>
-            <strong>{selected?.title ?? "Runs"}</strong>
+            <span className="thread-name">{selected?.title ?? "Runs"}</span>
           </div>
           <div className="topbar-actions">
-            <button className="ghost" onClick={() => setView("provider")}>
-              Providers
-            </button>
-            <button className="primary" onClick={() => void startRun()} disabled={busy}>
-              {busy ? "Starting..." : "New run"}
+            <button className="icon-button" aria-label="Toggle evidence panel"><Icon name="panel" /></button>
+            <button className="icon-button" aria-label="Command palette" onClick={() => setPaletteOpen(true)}><Icon name="command" /></button>
+            <button className="primary compact" onClick={() => void startRun("")} disabled={busy}>
+              {busy ? "Starting" : "New run"}
             </button>
           </div>
         </header>
 
-        <div className="content">
+        <div className={view === "runs" && selected ? "content with-composer" : "content"}>
           {view === "provider" ? (
             <Providers
               providers={providers}
@@ -255,7 +279,6 @@ export function App(): React.JSX.Element {
           ) : selected ? (
             <RunDetailView
               run={selected}
-              onBack={() => setView("runs")}
               onOpenGate={() => setGate(selected.gate)}
               onCancel={() => void window.desktop?.cancelRun(selected.id, selected.repoDir)}
             />
@@ -264,31 +287,58 @@ export function App(): React.JSX.Element {
               <div className="empty-mark">[ ]</div>
               <h1>No run selected</h1>
               <p>Pick a run from the left, or start a new one.</p>
-              <button className="primary" onClick={() => void startRun()}>
-                Start a run
-              </button>
+              <button className="primary" onClick={() => void startRun("")}>Start a run</button>
             </div>
           )}
         </div>
+
+        {view === "runs" && selected ? (
+          <div className="composer-dock">
+            <div className="composer">
+              <textarea
+                aria-label="Start a new run"
+                className="composer-input"
+                placeholder="What should Harnessify build?"
+                rows={1}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void startRun();
+                  }
+                }}
+              />
+              <div className="composer-controls">
+                <button className="composer-pill" type="button"><Icon name="plus" size={13} /> Attach</button>
+                <span className="composer-mode">OSA · full</span>
+                <span className="composer-key">Enter to start</span>
+                <button className="composer-send" type="button" aria-label="Start run" onClick={() => void startRun()}>
+                  <Icon name="send" size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </main>
 
       {gate && selected && view === "runs" ? (
         <div className="gate-overlay">
-        <Gate
-          gate={gate}
-          onApprove={approve}
-          onReject={(note) =>
-            void approve({
-              runId: gate.runId,
-              specSha256: gate.specSha256,
-              decision: "reject",
-              accepted: [],
-              corrected: [],
-              note,
-            })
-          }
-          onBack={() => setGate(null)}
-        />
+          <Gate
+            gate={gate}
+            onApprove={approveRequest}
+            onReject={(note) =>
+              void approveRequest({
+                runId: gate.runId,
+                specSha256: gate.specSha256,
+                decision: "reject",
+                accepted: [],
+                corrected: [],
+                note,
+              })
+            }
+            onBack={() => setGate(null)}
+          />
         </div>
       ) : null}
 
@@ -296,10 +346,10 @@ export function App(): React.JSX.Element {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         commands={[
-          { id: "new", label: "Start a new run", hint: "N", run: () => void startRun() },
+          { id: "new", label: "Start a new run", hint: "N", run: () => void startRun("") },
           { id: "providers", label: "Open providers", hint: "P", run: () => setView("provider") },
           { id: "settings", label: "Open settings", hint: ",", run: () => setView("settings") },
-          { id: "gate", label: "Open the approval gate", hint: "G G", run: openGate },
+          { id: "gate", label: "Open the approval gate", hint: "G G", run: () => setGate(selected?.gate ?? null) },
         ]}
       />
 
